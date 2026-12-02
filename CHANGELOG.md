@@ -37,6 +37,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   with a comma (it-IT, de-DE, fr-FR...) `0.8` was refused as out of range.
 - The file store tries again, briefly, when Windows refuses for a moment to replace its file because another process
   (an antivirus scan, the search indexer) has just opened it, instead of failing the write.
+- The `Homeostat.Cli` package carries the license notices of the libraries it ships (a .NET tool contains them):
+  `THIRD-PARTY-NOTICES.txt`, and the notices of the .NET libraries as published with them. A test checks that the file
+  names exactly the libraries the tool ships.
 
 ### Security
 

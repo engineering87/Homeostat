@@ -1,0 +1,128 @@
+Homeostat.Cli third-party notices
+=================================
+
+The homeostat command-line tool (the Homeostat.Cli package) is a .NET tool: its package contains the libraries it
+runs with. Homeostat.Cli.dll, Homeostat.dll and Homeostat.Testing.dll are Homeostat, under the license at the end of
+this file. The other libraries are not part of Homeostat; they are distributed under their own licenses, reproduced
+below.
+
+Every package listed here must be one the tool ships with: a test of the Homeostat repository
+(ThirdPartyNoticesTests) fails when the tool depends on a library this file does not name.
+
+
+1. .NET libraries
+-----------------
+
+Packages:
+  Microsoft.Extensions.Configuration
+  Microsoft.Extensions.Configuration.Abstractions
+  Microsoft.Extensions.Configuration.Binder
+  Microsoft.Extensions.Configuration.FileExtensions
+  Microsoft.Extensions.Configuration.Json
+  Microsoft.Extensions.DependencyInjection
+  Microsoft.Extensions.DependencyInjection.Abstractions
+  Microsoft.Extensions.Diagnostics.Abstractions
+  Microsoft.Extensions.FileProviders.Abstractions
+  Microsoft.Extensions.FileProviders.Physical
+  Microsoft.Extensions.FileSystemGlobbing
+  Microsoft.Extensions.Hosting.Abstractions
+  Microsoft.Extensions.Logging
+  Microsoft.Extensions.Logging.Abstractions
+  Microsoft.Extensions.Options
+  Microsoft.Extensions.Primitives
+  System.CommandLine
+
+Source: https://github.com/dotnet/dotnet (https://github.com/dotnet/runtime, https://github.com/dotnet/command-line-api)
+License: MIT
+
+These libraries include code from other projects, listed with their notices in THIRD-PARTY-NOTICES.dotnet.txt,
+shipped next to this file as published with the libraries.
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. .NET extensions
+------------------
+
+Packages:
+  Microsoft.Extensions.TimeProvider.Testing
+
+Source: https://github.com/dotnet/extensions
+License: MIT
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Homeostat
+---------
+
+Homeostat.Cli, Homeostat and Homeostat.Testing
+
+Source: https://github.com/engineering87/Homeostat
+License: MIT
+
+MIT License
+
+Copyright (c) 2026 Francesco Del Re
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
