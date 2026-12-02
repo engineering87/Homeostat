@@ -65,6 +65,19 @@ internal sealed class SharedControl
             }
         }
     }
+
+    /// <summary>
+    /// Completes when no read-back is running: the one a change started, with the reads it was asked to repeat. For tests
+    /// that need the store's view to stay still while they arrange an order of events.
+    /// </summary>
+    internal Task WhenReadBackIdleAsync()
+    {
+        lock (_readBackGate)
+        {
+            return _readBack ?? Task.CompletedTask;
+        }
+    }
+
     private Task<ControlState>? _pendingRead;   // guarded by _refreshing
     private long _pendingReadNumber;
     private readonly ConcurrentQueue<(ControlState Previous, ControlState Next)> _changes = new();
@@ -216,7 +229,7 @@ internal sealed class SharedControl
         Func<ControlState, string?>? later = null,
         Func<ControlState, string?>? limit = null)
     {
-        var deferred = new Deferred(change, apply, superseded) { DecidedAt = decidedAt, IsSafe = true, Later = later, Limit = limit };
+        var deferred = new Deferred(change, apply, superseded, DeferredState.Pending) { DecidedAt = decidedAt, IsSafe = true, Later = later, Limit = limit };
         lock (_viewGate)
         {
             // Checked under the gate with the registration: concurrent changes cannot pass the limit together.
@@ -252,7 +265,7 @@ internal sealed class SharedControl
             return false;
         }
 
-        if (deferred.Refused)
+        if (deferred.State.Status == DeferredStatus.Refused)
         {
             // The caller waits for the store anyway: the warning is logged before it returns.
             await ReportRefusedAsync(key, deferred).ConfigureAwait(false);
@@ -321,7 +334,7 @@ internal sealed class SharedControl
         /// <summary>Not written (the store failed or did not answer in time): still pending.</summary>
         Pending,
 
-        /// <summary>The store answered: it took the change, or refused it for a later decision (<see cref="Deferred.Refused"/>).</summary>
+        /// <summary>The store answered: it took the change, or refused it for a later decision (<see cref="DeferredStatus.Refused"/>).</summary>
         Answered,
 
         /// <summary>
@@ -411,17 +424,12 @@ internal sealed class SharedControl
             return Write.Pending;
         }
 
-        if (!applied)
-        {
-            // Refused: the store holds a later decision about the same thing (taken elsewhere meanwhile), or already
-            // has this change (a release written twice, by the caller and by a refresh). Either way the store is right:
-            // kept as written until a read that starts from now on shows what the store has, so an older read cannot
-            // make the view flap. The caller (or the refresh) reports it: a later decision is logged as a warning.
-            deferred.Refused = true;
-        }
-
-        // A read that starts from now on sees it; earlier ones may not.
-        deferred.WrittenBefore = Volatile.Read(ref _reads) + 1;
+        // A read that starts from now on sees the store's answer; earlier ones may not. Refused: the store holds a later
+        // decision about the same thing (taken elsewhere meanwhile), or already has this change (a release written twice,
+        // by the caller and by a refresh). Either way the store is right: kept, like a change it took, until a read that
+        // starts from now on shows what the store has, so an older read cannot make the view flap. The caller (or the
+        // refresh) reports it: a later decision is logged as a warning.
+        deferred.Answer(applied, Volatile.Read(ref _reads) + 1);
         return Write.Answered;
     }
 
@@ -432,20 +440,20 @@ internal sealed class SharedControl
         var writes = new List<Task>();
         foreach (var (key, deferred) in _deferred)
         {
-            if (deferred.Superseded(state) || deferred.WrittenBefore is { } before && read >= before)
+            if (deferred.Superseded(state) || deferred.State.IsVisibleIn(read))
             {
-                // Replaced by a newer decision, or written and visible in this read.
+                // Replaced by a newer decision, or answered and visible in this read.
                 if (_deferred.TryRemove(new KeyValuePair<string, Deferred>(key, deferred))
-                    && deferred.IsSafe && deferred.WrittenBefore is null && read > 0)
+                    && deferred.IsSafe && !deferred.State.IsAnswered && read > 0)
                 {
-                    // Never written: the store holds a later decision, as when it refuses the write.
+                    // Never answered: the store holds a later decision, as when it refuses the write.
                     ReportRefused(key, deferred, state);
                 }
 
                 continue;
             }
 
-            if (deferred.WrittenBefore is null && !deferred.Withdrawn)
+            if (deferred.State.NeedsWriting)
             {
                 writes.Add(WriteOneAsync(key, deferred));
             }
@@ -476,7 +484,7 @@ internal sealed class SharedControl
                 return;   // still pending (an unconfirmed limit included: the state could not be read)
             }
 
-            if (deferred.Refused)
+            if (deferred.State.Status == DeferredStatus.Refused)
             {
                 // Off the refresh, which must not wait for one more read.
                 _ = Task.Run(() => ReportRefusedAsync(key, deferred), CancellationToken.None);
@@ -493,7 +501,7 @@ internal sealed class SharedControl
     {
         foreach (var deferred in _deferred.Values)
         {
-            if (deferred.WrittenBefore is not { } before || read < before)
+            if (!deferred.State.IsVisibleIn(read))
             {
                 state = deferred.Apply(state);
             }
@@ -505,7 +513,8 @@ internal sealed class SharedControl
     private sealed class Deferred(
         Func<IHomeostatStore, CancellationToken, ValueTask<bool>> change,
         Func<ControlState, ControlState> apply,
-        Func<ControlState, bool> superseded)
+        Func<ControlState, bool> superseded,
+        DeferredState initial)
     {
         /// <summary>Writes the change; <c>false</c> when the store already holds a later decision.</summary>
         public Func<IHomeostatStore, CancellationToken, ValueTask<bool>> Change { get; } = change;
@@ -514,17 +523,42 @@ internal sealed class SharedControl
 
         public Func<ControlState, bool> Superseded { get; } = superseded;
 
-        private long _writtenBefore;   // 0 until written; read and written across threads
+        private DeferredState _state = initial;   // replaced as a whole, across threads (see Move)
 
-        /// <summary>Set once written: reads numbered from this value on include it.</summary>
-        public long? WrittenBefore
-        {
-            get => Volatile.Read(ref _writtenBefore) is var value and > 0 ? value : null;
-            set => Volatile.Write(ref _writtenBefore, value ?? 0);
-        }
+        /// <summary>Where the change is in its life; read once per decision, it may move right after.</summary>
+        public DeferredState State => Volatile.Read(ref _state);
 
         /// <summary>A newer decision about the same thing is being written: not written meanwhile.</summary>
-        public volatile bool Withdrawn;
+        public void HoldBack() => Move(static s => s.HoldBack());
+
+        /// <summary>The newer decision did not reach the store, or this change is the later one: written again.</summary>
+        public void Resume() => Move(static s => s.Resume());
+
+        /// <summary>The store answered a write (see <see cref="DeferredState.Answer"/>).</summary>
+        public void Answer(bool taken, long writtenBefore) => Move(s => s.Answer(taken, writtenBefore));
+
+        // Writes, refreshes and newer decisions move the state from several threads: each move applies to the state it
+        // read, or is tried again on the one that replaced it.
+        private void Move(Func<DeferredState, DeferredState> transition)
+        {
+            var current = Volatile.Read(ref _state);
+            while (true)
+            {
+                var next = transition(current);
+                if (ReferenceEquals(next, current))
+                {
+                    return;
+                }
+
+                var seen = Interlocked.CompareExchange(ref _state, next, current);
+                if (ReferenceEquals(seen, current))
+                {
+                    return;
+                }
+
+                current = seen;
+            }
+        }
 
         /// <summary>The latest write of this change, which may still run after its timeout.</summary>
         public Task<bool>? Writing { get; set; }
@@ -537,9 +571,6 @@ internal sealed class SharedControl
 
         /// <summary>Describes the later decision the store shows when it refuses this change (see ChangeOrDeferAsync).</summary>
         public Func<ControlState, string?>? Later { get; init; }
-
-        /// <summary>The store refused the change: it holds a later decision.</summary>
-        public volatile bool Refused;
 
         /// <summary>1 once a refusal was reported.</summary>
         public int Reported;
@@ -575,10 +606,7 @@ internal sealed class SharedControl
         // back while this write runs. If this write fails or is refused, the older change still stands (a resume that
         // did not reach the store must not end a pause that is waiting to be written).
         _deferred.TryGetValue(key, out var older);
-        if (older is not null)
-        {
-            older.Withdrawn = true;
-        }
+        older?.HoldBack();
 
         bool applied;
         try
@@ -587,26 +615,18 @@ internal sealed class SharedControl
         }
         catch
         {
-            if (older is not null)
-            {
-                older.Withdrawn = false;
-            }
-
+            older?.Resume();
             throw;
         }
 
         if (!applied)
         {
-            if (older is not null)
-            {
-                older.Withdrawn = false;
-            }
-
+            older?.Resume();
             return false;
         }
 
         // Written: shown here at once, and on top of any read that started before the write.
-        var written = new Deferred((_, _) => ValueTask.FromResult(true), apply, static _ => false) { WrittenBefore = Volatile.Read(ref _reads) + 1, DecidedAt = decidedAt };
+        var written = new Deferred((_, _) => ValueTask.FromResult(true), apply, static _ => false, DeferredState.WrittenAt(Volatile.Read(ref _reads) + 1)) { DecidedAt = decidedAt };
         lock (_viewGate)
         {
             // A change in the safe direction made while this write ran (a pause during a resume) is the later decision:
@@ -617,15 +637,15 @@ internal sealed class SharedControl
             // it after this write, or refused this write for it): an older resume or turn-on must not hide a newer pause
             // or turn-off until the next read. On a tie, doing less wins, as in the store (S2).
             // (One the store refused holds nothing newer than what the store has: it does not count.)
-            if (pending is { IsSafe: true, Refused: false } && pending.DecidedAt >= decidedAt)
+            if (pending is { IsSafe: true } && pending.State.Status != DeferredStatus.Refused && pending.DecidedAt >= decidedAt)
             {
                 if (ReferenceEquals(pending, older))
                 {
-                    older.Withdrawn = false;   // decided after this change: still to be written, after it
+                    older.Resume();   // decided after this change: still to be written, after it
                 }
             }
-            // (A change already written, by a concurrent call of this method, is not newer: this one is shown.)
-            else if (pending is null || ReferenceEquals(pending, older) || pending.WrittenBefore is not null)
+            // (A change already answered, by a concurrent call of this method, is not newer: this one is shown.)
+            else if (pending is null || ReferenceEquals(pending, older) || pending.State.IsAnswered)
             {
                 if (older is not null)
                 {

@@ -245,6 +245,48 @@ public sealed class HomeostatTestHost : IAsyncDisposable
             $"No approval request for condition '{conditionName}' within {limit} (real time). Condition state: {Describe(conditionName)}.");
     }
 
+    /// <summary>
+    /// Waits until the work Homeostat runs in the background has ended: healing runs (with the plan state written when a
+    /// condition clears), and the read-back of the store that follows a change of the shared state (a switch, a pause).
+    /// Call it before a test arranges an order of events (a store outage, a decision on another instance), so that work
+    /// started by an earlier step cannot run behind the test's back.
+    /// </summary>
+    /// <remarks>
+    /// It does not wait for signals still in the buffer (use <see cref="WaitForConditionAsync"/>), nor for the timer of
+    /// a switch held with <c>HoldAtMost</c>, which lasts as long as the hold. A run waiting for an approval, or for
+    /// simulated time while the clock does not move, is still running: answer it or advance the clock first.
+    /// </remarks>
+    /// <param name="timeout">How long to wait, in real time; <c>null</c> means <see cref="HomeostatTestHostOptions.DefaultTimeout"/>.</param>
+    /// <param name="cancellationToken">Stops waiting with an <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="TimeoutException">Background work was still running at the end of the wait.</exception>
+    public async Task WaitForIdleAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        var limit = timeout ?? _options.DefaultTimeout;
+        var runner = _provider.GetRequiredService<Engine.HealingRunner>();
+        var control = _provider.GetRequiredService<Engine.SharedControl>();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(limit);
+        try
+        {
+            // Until both are idle at once: a run that turns a switch on starts a read-back, which may end after the run.
+            while (true)
+            {
+                var runs = runner.WhenIdleAsync();
+                var readBack = control.WhenReadBackIdleAsync();
+                if (runs.IsCompleted && readBack.IsCompleted)
+                {
+                    return;
+                }
+
+                await Task.WhenAll(runs, readBack).WaitAsync(cts.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Homeostat's background work was still running after {limit} (real time).");
+        }
+    }
+
     private async Task<PendingApproval?> FindApprovalAsync(string conditionName)
         => (await Approvals.GetPendingAsync(CancellationToken.None).ConfigureAwait(false)).FirstOrDefault(a => a.ConditionName == conditionName);
 

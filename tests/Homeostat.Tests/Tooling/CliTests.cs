@@ -69,6 +69,35 @@ public class CliTests
     }
 
     [Fact]
+    public async Task Cli_reads_fail_below_with_a_dot_whatever_the_culture()
+    {
+        // A culture with a comma as the decimal separator (it-IT, de-DE, fr-FR...), built by hand so the test also runs
+        // with invariant globalization.
+        var comma = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+        comma.NumberFormat.NumberDecimalSeparator = ",";
+        comma.NumberFormat.NumberGroupSeparator = ".";
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = comma;
+        try
+        {
+            await using var app = await StartAsync();
+
+            var (code, _, error) = await RunAsync(app, "coverage", "--fail-below", "0.8");
+            Assert.DoesNotContain("--fail-below", error);
+            Assert.Contains(code, new[] { 0, HomeostatCli.LowCoverage });
+
+            (code, _, error) = await RunAsync(app, "coverage", "--fail-below", "0,8");
+            Assert.Contains("decimal separator", error);
+            Assert.NotEqual(0, code);
+            Assert.NotEqual(HomeostatCli.LowCoverage, code);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
     public async Task Cli_pauses_resumes_and_flips_switches()
     {
         await using var app = await StartAsync();

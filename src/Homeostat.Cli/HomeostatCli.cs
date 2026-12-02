@@ -82,14 +82,27 @@ internal static class HomeostatCli
         {
             Description = $"Exit with code {LowCoverage} when the share of plan steps that ran is below this value, 0 to 1 (for game days in pipelines).",
             HelpName = "share",
-        };
-        failBelow.Validators.Add(r =>
-        {
-            if (r.GetValueOrDefault<double?>() is { } v && (double.IsNaN(v) || v < 0 || v > 1))
+
+            // Always with a dot as the decimal separator, whatever the machine's culture: 0.8 means the same in a pipeline
+            // on any agent (the default parser follows the current culture, where 0.8 may read as 8).
+            CustomParser = r =>
             {
-                r.AddError("--fail-below must be between 0 and 1, for example 0.8.");
-            }
-        });
+                var text = r.Tokens.Count == 0 ? string.Empty : r.Tokens[^1].Value;
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                {
+                    r.AddError($"--fail-below must be a number with a dot as the decimal separator, for example 0.8 (got '{text}').");
+                    return null;
+                }
+
+                if (double.IsNaN(value) || value < 0 || value > 1)
+                {
+                    r.AddError("--fail-below must be between 0 and 1, for example 0.8.");
+                    return null;
+                }
+
+                return value;
+            },
+        };
         var coverage = new Command("coverage", "Show which conditions activated, which plans ran and which steps never ran.") { last, coverageJson, failBelow };
         coverage.SetAction((result, ct) => Run(error, async () =>
         {

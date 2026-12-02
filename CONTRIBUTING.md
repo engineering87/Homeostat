@@ -34,6 +34,9 @@ docker run -d -p 9092:9092 apache/kafka:3.8.0
 HOMEOSTAT_TEST_KAFKA=localhost:9092 dotnet test tests/Homeostat.IntegrationTests --filter "FullyQualifiedName~KafkaTests"
 ```
 
+[`tests/Homeostat.Tests/README.md`](tests/Homeostat.Tests/README.md) describes how the tests are organized, the
+shared test helpers (a store and a coordinator that fail on demand, a log collector), and how to measure coverage.
+
 `DocumentationTests` checks that the limits and timeouts stated in `docs/` are the ones the code uses, and that the
 stability of each package is the same in its project, `docs/packages.md`, `docs/versioning.md` and its NuGet readme.
 When you change one of those constants, update the page it names. It also checks that every page of `docs/` is in
@@ -149,7 +152,7 @@ and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request an
 
 - Keep changes focused; one topic per pull request.
 - Give the pull request a Conventional Commits title (see above).
-- Add or update tests for behavior changes. For arithmetic that turns numbers into decisions (ratios, percentiles,
+- Add or update tests for behavior changes, in the folder of their area (see the tests' README). For arithmetic that turns numbers into decisions (ratios, percentiles,
   trends, windows), add a property to `PropertyTests` (FsCheck) as well: it checks an invariant against hundreds of
   generated inputs, and reports the smallest failing case.
 - Public APIs must have XML documentation: missing comments are build warnings, and errors in CI.

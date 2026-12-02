@@ -16,9 +16,10 @@ they are released; see [Versioning](versioning.md#net-support).
 
 ## Operating systems
 
-Continuous integration builds, tests and runs the Native AOT smoke test on **Linux** (Ubuntu, x64). Homeostat has no
-operating-system-specific code paths beyond what .NET itself abstracts, so **Windows and macOS are expected to work**,
-but they are not tested in CI: report any problem as an issue.
+Continuous integration builds, tests and runs the Native AOT smoke test on **Linux** (Ubuntu, x64), and runs the unit
+tests on **Windows** (x64) in a culture with a comma as the decimal separator (`it-IT`). Homeostat has no
+operating-system-specific code paths beyond what .NET itself abstracts, so **macOS is expected to work**, but it is not
+tested in CI: report any problem as an issue.
 
 A few behaviors depend on the platform:
 
@@ -53,7 +54,7 @@ with NuGet.
 | `Homeostat.Kafka` | `Confluent.Kafka` | 2.16.0 |
 | `Homeostat.FeatureManagement` | `Microsoft.FeatureManagement` | 4.8.0 |
 | `Homeostat.OpenFeature` | `OpenFeature` | 2.14.1 |
-| `Homeostat.Aspire.Hosting` | `Aspire.Hosting` | 13.6.4 |
+| `Homeostat.Aspire.Hosting` | `Aspire.Hosting` | 13.6.5 |
 | `Homeostat.Testing` | `Microsoft.Extensions.TimeProvider.Testing` | 10.11.0 |
 | `Homeostat.Cli` | `System.CommandLine` | 2.0.14 |
 

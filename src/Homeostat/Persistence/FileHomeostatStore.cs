@@ -69,8 +69,8 @@ public sealed class FileHomeostatStore : IHomeostatStore, IDisposable
                 var pause = new PauseState { At = at, By = $"store file unreadable (set aside as {System.IO.Path.GetFileName(_path)}.corrupt at {at:O})" };
                 _store.Restore(new MemoryStore.StoreSnapshot(new Dictionary<string, PlanState>(StringComparer.Ordinal), [], []) { Pause = pause });
                 WriteTemporary(_store.Snapshot());
-                File.Move(_path, _path + ".corrupt", overwrite: true);
-                File.Move(_path + ".tmp", _path, overwrite: true);
+                MoveReplacing(_path, _path + ".corrupt");
+                MoveReplacing(_path + ".tmp", _path);
                 (logger ?? NullLogger.Instance).LogCritical(
                     error,
                     "The Homeostat store file {Path} could not be read: it was set aside as {Corrupt} and Homeostat is paused until a person resumes it.",
@@ -182,7 +182,27 @@ public sealed class FileHomeostatStore : IHomeostatStore, IDisposable
     private void Save(MemoryStore.StoreSnapshot snapshot)
     {
         WriteTemporary(snapshot);
-        File.Move(_path + ".tmp", _path, overwrite: true);
+        MoveReplacing(_path + ".tmp", _path);
+    }
+
+    // On Windows, replacing a file that another process has just opened (an antivirus scan, the search indexer, a backup
+    // agent) fails for a moment with a sharing violation or "access denied". Try again a few times, briefly: the
+    // caller holds the store's lock, so the wait stays short (at most about 150 ms) before the error is reported.
+    private static void MoveReplacing(string source, string destination)
+    {
+        const int attempts = 5;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, destination, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < attempts && OperatingSystem.IsWindows() && ex is UnauthorizedAccessException or IOException)
+            {
+                Thread.Sleep(10 << (attempt - 1));
+            }
+        }
     }
 
     // Writes the state to {path}.tmp, flushed to disk; the caller moves it into place.

@@ -183,6 +183,11 @@ public class FailureIsolationTests
         // the claim, which the claim, decided later, would then rightly override).
         await using var host = await StartInstanceAsync("a", store, options: new HomeostatTestHostOptions { AutoAdvanceStep = null });
         await host.Switches.TurnOnAsync("serve-cached", SwitchScope.Application, "on-call");
+
+        // The turn-on starts a read-back of the store in the background. On a busy machine it can run late, after the
+        // store answers again below, and write the pending off before the claim: the opposite order from the one this
+        // test checks (the claim is then rightly refused, decided no later than the off). Wait for it to end first.
+        await host.WaitForIdleAsync();
         host.Time.Advance(TimeSpan.FromSeconds(1));
 
         // The person turns it off while the store is down: applied here, waiting to be written.

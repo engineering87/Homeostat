@@ -42,6 +42,28 @@ public class CoordinationTests
     }
 
     [Fact]
+    public async Task Waiting_for_idle_covers_a_run_until_it_ends()
+    {
+        await using var host = await StartAsync(h => h.AddCondition("feed-down", c => c
+            .ForSource("feed")
+            .Heal(p => p.With<EngineTests.RecordingAction>().RequireApproval().UseVerifier<EngineTests.AlwaysHealedVerifier>())));
+
+        // Nothing started yet: idle at once.
+        await host.WaitForIdleAsync();
+
+        // A run waiting for a person is still running.
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        var request = await host.WaitForApprovalAsync("feed-down");
+        await Assert.ThrowsAsync<TimeoutException>(() => host.WaitForIdleAsync(TimeSpan.FromMilliseconds(200)));
+
+        // Answered: the run ends, and with it the wait.
+        Assert.True(host.Approvals.Approve(request.Id, "on-call"));
+        await host.WaitForIdleAsync();
+        Assert.Equal(1, Executions(host));
+        Assert.Equal(HealingRunOutcome.Healed, Assert.Single(host.CompletedRuns).Outcome);
+    }
+
+    [Fact]
     public async Task Rejected_step_stops_the_run_without_escalating()
     {
         await using var host = await StartAsync(h => h.AddCondition("feed-down", c => c

@@ -1,0 +1,25 @@
+{
+  "stryker-config": {
+    "project": "Homeostat.csproj",
+    "configuration": "Release",
+    "test-runner": "mtp",
+    "mutate": [
+      "**/Engine/RunAdmission.cs",
+      "**/Engine/ActionBudgets.cs",
+      "**/Engine/RunRecorder.cs",
+      "**/Engine/ClusterLeaseKeeper.cs",
+      "**/Engine/SwitchClaims.cs",
+      "**/Engine/StoreFailureLog.cs",
+      "**/Engine/ConcurrencySlot.cs",
+      "**/Engine/DeferredState.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName~Homeostat.Tests.ClusterLeaseKeeperTests|FullyQualifiedName~Homeostat.Tests.RunRecorderTests|FullyQualifiedName~Homeostat.Tests.ActionBudgetsTests|FullyQualifiedName~Homeostat.Tests.StepExecutorTests|FullyQualifiedName~Homeostat.Tests.ApprovalGateTests|FullyQualifiedName~Homeostat.Tests.SwitchClaimsTests|FullyQualifiedName~Homeostat.Tests.HealingRunnerTests|FullyQualifiedName~Homeostat.Tests.RunAdmissionTests|FullyQualifiedName~Homeostat.Tests.StoreFailureLogTests|FullyQualifiedName~Homeostat.Tests.DeferredStateTests|FullyQualifiedName~Homeostat.Tests.EngineTests|FullyQualifiedName~Homeostat.Tests.CoordinationTests|FullyQualifiedName~Homeostat.Tests.ConsolidationTests|FullyQualifiedName~Homeostat.Tests.HealingGroupTests|FullyQualifiedName~Homeostat.Tests.DistributedTests|FullyQualifiedName~Homeostat.Tests.FailureIsolationTests",
+    "ignore-methods": [ "*Log*", "*.IsEnabled", "*.ConfigureAwait" ],
+    "ignore-mutations": [ "string" ],
+    "coverage-analysis": "perTest",
+    "concurrency": 4,
+    "additional-timeout": 10000,
+    "reporters": [ "progress", "html", "json" ],
+    "thresholds": { "high": 80, "low": 60, "break": 0 }
+  }
+}

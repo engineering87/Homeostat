@@ -73,6 +73,7 @@ Assert.Collection(run.Steps,
 | `WaitForRunAsync(condition, timeout, cancellationToken)` | Wait for the next completed run of a condition; each run is returned once |
 | `WaitForConditionAsync(condition, status, timeout, cancellationToken)` | Wait until a condition reaches a status |
 | `WaitForApprovalAsync(condition, timeout, cancellationToken)` | Wait until a step of the condition asks for approval; returns the request |
+| `WaitForIdleAsync(timeout, cancellationToken)` | Wait until the background work has ended (healing runs, the read-back of the store after a change), before arranging an order of events such as a store outage |
 | `CompletedRuns` | All runs completed so far |
 | `Control`, `Switches`, `Approvals`, `Signals`, `Services` | The real Homeostat services |
 | `Time` | The `FakeTimeProvider`, to advance time manually |

@@ -223,7 +223,7 @@ approved step of a plan instead of the first reaction.
 
 ## Production readiness
 
-- **Platforms**: .NET 10 (LTS). CI builds and tests on Linux; Windows and macOS are expected to work. See
+- **Platforms**: .NET 10 (LTS). CI builds and tests on Linux, and tests on Windows; macOS is expected to work. See
   [Platforms](docs/platforms.md) for the minimum versions of the client libraries.
 - **Overhead**: publishing a signal costs well under a microsecond and processing it does not allocate; see the
   [measurements](docs/performance.md).

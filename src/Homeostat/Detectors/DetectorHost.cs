@@ -1,3 +1,4 @@
+using Homeostat.Engine;
 using Homeostat.Signals;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -32,8 +33,7 @@ internal sealed class DetectorHost : BackgroundService
     private async Task WatchAsync(int index, Task call, bool[] failing, CancellationToken stoppingToken)
     {
         // Observed, so the eventual failure of a call no longer waited for is not an unobserved task exception.
-        _ = call.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        call.ObserveFailure();
 
         Exception? error = null;
         try

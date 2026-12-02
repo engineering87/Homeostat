@@ -12,6 +12,11 @@ namespace Homeostat.Tests;
 /// What Homeostat keeps in memory must not grow with the traffic, the signal rate or the cardinality of what it
 /// observes: every structure that grows with its input has a limit.
 /// </summary>
+/// <remarks>
+/// Run alone (<see cref="MemoryMeasurements"/>): the retained memory is measured for the whole process, and the hosts of
+/// tests running in parallel would count in it.
+/// </remarks>
+[Collection(nameof(MemoryMeasurements))]
 public class ResourceBoundsTests
 {
     [Fact]

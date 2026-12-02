@@ -6,7 +6,53 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- `HomeostatTestHost.WaitForIdleAsync`: waits until the background work has ended (healing runs, the read-back of the
+  store after a change), so a test can arrange an order of events without work started earlier running behind its back.
+
+### Changed
+
+- Internal: the calls to the application's code during a step (actions, compensating actions, verifiers) go through
+  one component that stops waiting at the deadline and abandons a call that ignores its token; the step's services and
+  the host's stopping token are passed explicitly instead of through ambient state; metric tags and budget checks are
+  built in one place. No change in behavior, logs or public API.
+- Internal: the healing runner is split into parts with one job each (admission, cluster leases, approvals, budgets,
+  step execution, switch claims, recording, telemetry), around a run object that carries what they share. Every log
+  entry keeps the `Homeostat.Engine.HealingRunner` category. No change in behavior, logs or public API.
+- Internal: a change of the control state kept until the store shows it (a pause, a switch turned off, a release) has
+  an explicit lifecycle, pending, held back, written or refused, with pure transitions replacing three flags set from
+  four places. Property tests (FsCheck) check it decides exactly as the flags did, and its invariants: once the store
+  answered, a change is never written again; until then, it applies on top of every read. No change in behavior.
+
+### Fixed
+
+- `homeostat coverage --fail-below` reads its value with a dot as the decimal separator on every machine: in a culture
+  with a comma (it-IT, de-DE, fr-FR...) `0.8` was refused as out of range.
+- The file store tries again, briefly, when Windows refuses for a moment to replace its file because another process
+  (an antivirus scan, the search indexer) has just opened it, instead of failing the write.
+
+### Security
+
+- `Homeostat.Aspire.Hosting` depends on Aspire.Hosting 13.6.5, which fixes the high-severity advisory
+  GHSA-f7vh-h5g3-7jrh of 13.6.4.
+
+### Build
+
+- CI runs the unit tests on Windows too, in the it-IT culture.
+- A test of switch claims during a store outage no longer fails at random on a busy machine: it waits for the
+  background read-back started by its first change before it simulates the outage.
+- Tests: one test class per part of the healing runner, covering what it does when the store or the coordinator
+  fails (the cluster lease kept for the cooldown when the plan state cannot be saved, a compensation the store cannot
+  count, an approval the store cannot keep, among others). The test files are grouped in folders by area, with shared
+  helpers: a store and a coordinator that fail on demand, and a log collector. `tests/Homeostat.Tests/README.md`
+  describes them, and how to measure coverage.
+- Mutation testing of the healing runner's parts with Stryker.NET (a local tool, `dotnet tool restore`), through its
+  Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
+  for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
+  reviewed and change nothing observable, but for two cluster edge cases.
+- The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
+  fail on a busy machine.
 
 ## [1.0.0-rc.1] - 2026-11-11
 
