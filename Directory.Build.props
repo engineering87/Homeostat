@@ -15,7 +15,7 @@
       (-p:HomeostatVersion=1.2.0). Preview packages (HomeostatPreview in their project) get "-preview" on a stable
       version: see Directory.Build.targets and docs/versioning.md.
     -->
-    <HomeostatVersion Condition="'$(HomeostatVersion)' == ''">1.0.0-rc.1</HomeostatVersion>
+    <HomeostatVersion Condition="'$(HomeostatVersion)' == ''">1.0.0-rc.2</HomeostatVersion>
     <Version>$(HomeostatVersion)</Version>
     <Authors>Francesco Del Re</Authors>
     <Copyright>Copyright (c) 2026 Francesco Del Re</Copyright>
@@ -36,7 +36,8 @@
   <!--
     Package validation runs on pack: it checks the package across target frameworks.
     After the first release, set PackageValidationBaselineVersion to the latest published version, so that
-    breaking changes to the public API fail the build.
+    breaking changes to the public API fail the build. Nothing is published yet (1.0.0-rc.1 never was): the first
+    baseline is 1.0.0-rc.2, once it is on NuGet.
   -->
   <PropertyGroup>
     <EnablePackageValidation>true</EnablePackageValidation>

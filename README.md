@@ -140,7 +140,7 @@ The [getting started guide](docs/getting-started.md) walks through this step by 
 [`samples/`](samples) has a web API and a worker service ready to run, and
 [From architecture to configuration](docs/architecture-examples.md) shows how to turn what you know about your own
 system into conditions and plans. Project templates are available with
-`dotnet new install Homeostat.Templates::1.0.0-rc.1`.
+`dotnet new install Homeostat.Templates::1.0.0-rc.2`.
 
 ## What it covers
 
@@ -248,7 +248,7 @@ and [recipes](docs/recipes.md) for common scenarios.
 
 ## Status
 
-Homeostat `1.0.0-rc.1` is a release candidate: the API is expected to be final, and changes before 1.0.0 will be
+Homeostat `1.0.0-rc.2` is a release candidate: the API is expected to be final, and changes before 1.0.0 will be
 limited to fixes found while it is tried. The [roadmap](docs/ROADMAP.md) lists what comes after 1.0.
 Questions, feedback and ideas are welcome in the [issues](https://github.com/engineering87/Homeostat/issues).
 

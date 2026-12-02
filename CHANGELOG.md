@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-02
+
+Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
+ships for the first time with this version. The public API is the one of 1.0.0-rc.1, plus
+`HomeostatTestHost.WaitForIdleAsync`.
+
 ### Added
 
 - `HomeostatTestHost.WaitForIdleAsync`: waits until the background work has ended (healing runs, the read-back of the
@@ -54,7 +60,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
   fail on a busy machine.
 
-## [1.0.0-rc.1] - 2026-11-11
+## 1.0.0-rc.1 - 2026-11-11
+
+Not published to NuGet: see 1.0.0-rc.2, which includes all of it.
 
 First release candidate of Homeostat, a self-healing library for .NET 10 applications. Homeostat turns health
 information (detectors, metrics, probes, health checks, broker and cloud statistics, external alerts) into signals,
@@ -716,5 +724,5 @@ repository (version `0.1.0` in the project files):
   registration runs on another thread; verify a release with the package attached to the GitHub release (nuget.org
   adds its own signature, so its copy differs from the attested one).
 
-[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.1...HEAD
-[1.0.0-rc.1]: https://github.com/engineering87/Homeostat/releases/tag/v1.0.0-rc.1
+[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/engineering87/Homeostat/releases/tag/v1.0.0-rc.2

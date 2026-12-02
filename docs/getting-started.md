@@ -11,7 +11,7 @@ then let Homeostat act.
 > To run something first, the complete code is in
 > [`samples/Homeostat.Samples.WeatherFeed`](https://github.com/engineering87/Homeostat/tree/main/samples/Homeostat.Samples.WeatherFeed); for a worker service without
 > ASP.NET Core, see [`samples/Homeostat.Samples.Worker`](https://github.com/engineering87/Homeostat/tree/main/samples/Homeostat.Samples.Worker). To start a new project
-> with everything set up, run `dotnet new install Homeostat.Templates::1.0.0-rc.1`, then `dotnet new homeostat-webapi`
+> with everything set up, run `dotnet new install Homeostat.Templates::1.0.0-rc.2`, then `dotnet new homeostat-webapi`
 > or `dotnet new homeostat-worker` (see [Tools](tools.md)).
 
 ## 1. Install
@@ -21,7 +21,7 @@ dotnet add package Homeostat --prerelease
 dotnet add package Homeostat.HealthChecks --prerelease
 ```
 
-`--prerelease` is needed while the current version is a release candidate (`1.0.0-rc.1`); drop it once 1.0.0 is
+`--prerelease` is needed while the current version is a release candidate (`1.0.0-rc.2`); drop it once 1.0.0 is
 published. See [Versioning](versioning.md). The examples below need `using Homeostat;`,
 `using Homeostat.Healing;` (for `IHealingAction`) and `using Microsoft.Extensions.Diagnostics.HealthChecks;` (for
 the health check).

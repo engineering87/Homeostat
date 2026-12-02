@@ -9,7 +9,7 @@ together with the same version number, so `Homeostat.Redis 1.2.0` always goes wi
 
 ## Current status
 
-The current version is **1.0.0-rc.1**, a release candidate. NuGet hides prerelease versions by default, so install
+The current version is **1.0.0-rc.2**, a release candidate. NuGet hides prerelease versions by default, so install
 the packages with `--prerelease` until 1.0.0 ships:
 
 ```bash
@@ -30,7 +30,7 @@ Every package is released with every version, but not every package makes the sa
 
 A preview package becomes stable in a minor version, once it has been used in production and its API has settled; it
 then follows the rules below like the others. A stable package never goes back to preview. During a release candidate
-(`1.0.0-rc.1`) preview packages are numbered `1.0.0-preview.0.rc.1`, which sorts below `1.0.0-preview.1`, so the
+(`1.0.0-rc.2`) preview packages are numbered `1.0.0-preview.0.rc.2`, which sorts below `1.0.0-preview.1`, so the
 release is offered as an update to everyone who installed the candidate.
 
 In the build, a project is a preview with `<HomeostatPreview>true</HomeostatPreview>`. `Directory.Build.targets` adds
