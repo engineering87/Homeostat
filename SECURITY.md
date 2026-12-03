@@ -62,8 +62,9 @@ from the lock file, in version or in content, fails the build before anything is
 written as exact ranges (`[1.2.3]`): those would be copied into the dependencies of the published packages and force
 every application using Homeostat onto those exact versions. The trimming and AOT analyzers, which the SDK would take
 at the version of its own runtime, are fixed in `Directory.Packages.props` too, so the lock files are the same with
-every SDK patch. The Native AOT smoke test (`tests/Homeostat.AotSmoke`), published for one runtime and never shipped,
-has no lock file.
+every SDK patch. The one restore not checked against the lock files is the Native AOT smoke test
+(`tests/Homeostat.AotSmoke`, never shipped): published for one runtime, it needs runtime packages that lock files
+written for no runtime do not list.
 
 ## How the project is built securely
 
