@@ -48,6 +48,16 @@
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
+  <!--
+    The code that ships (src/) is checked against every security rule of the .NET analyzers (CA2100, CA3xxx, CA5xxx:
+    injection, weak cryptography, insecure deserialization, certificate validation, insecure randomness...), on every
+    build. A finding that is a false positive is suppressed where it occurs, with the reason next to it. Tests and samples
+    keep the default rules: they are not shipped, and they call local test servers.
+  -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/src/'))">
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+  </PropertyGroup>
+
   <!-- Library code builds without warnings in CI; NuGet audit findings stay warnings so a new advisory does not break builds. -->
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' and $(MSBuildProjectDirectory.Replace('\', '/').Contains('/src/'))">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

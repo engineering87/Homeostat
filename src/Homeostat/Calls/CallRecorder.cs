@@ -65,7 +65,10 @@ public sealed class CallRecorder
             {
                 // Reservoir sampling: every timed call of the interval has the same chance to be kept, so the p95
                 // reflects the whole interval and not only its beginning.
+                // Which sample to replace: statistics, not security (nothing is gained by predicting it).
+                #pragma warning disable CA5394
                 var slot = Random.Shared.NextInt64(_timed);
+                #pragma warning restore CA5394
                 if (slot < MaxLatencySamples)
                 {
                     _latenciesMs[(int)slot] = duration.TotalMilliseconds;

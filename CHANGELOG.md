@@ -63,6 +63,14 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
   for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
   reviewed and change nothing observable, but for two cluster edge cases.
+- Dependencies: `Microsoft.Extensions.*` and `Microsoft.EntityFrameworkCore.Relational` 10.0.15, `StackExchange.Redis`
+  3.4.35; for the tests, `Microsoft.NET.Test.Sdk` 18.12.0 (which fixes a vulnerability of the test platform) and xUnit
+  4.0.3; the CodeQL, Scorecard, SBOM and pull request title actions. The packages declare the same dependencies as
+  before, at the new versions.
+- Security checks: the code that ships is built with every security rule of the .NET analyzers (the four false
+  positives are suppressed where they occur, with their reason); pull requests run a dependency review that fails on a
+  known vulnerability of moderate severity or higher, or on a license that is not permissive. A new page,
+  [Security practices](docs/security-practices.md), shows how the project meets the OpenSSF Best Practices criteria.
 - Community files: the code of conduct is the full Contributor Covenant 2.1, with an address to report to;
   `CONTRIBUTING.md` states under which license contributions come in and who holds their copyright; `GOVERNANCE.md`
   describes the roles, how decisions are made and recorded, and how the project would change hands.

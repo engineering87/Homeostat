@@ -68,3 +68,9 @@ Scorecard's Pinned-Dependencies check recognizes for NuGet:
 
 The two `dotnet restore` steps are therefore reported as unpinned by Scorecard, and the alerts are dismissed as
 "won't fix" with this reason.
+
+## How the project is built securely
+
+The checks that run on every change (CodeQL, the security rules of the .NET analyzers, dependency review, OpenSSF
+Scorecard), and how the project meets the OpenSSF Best Practices criteria, are described in
+[Security practices](docs/security-practices.md).

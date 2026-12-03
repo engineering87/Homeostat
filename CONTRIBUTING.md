@@ -148,7 +148,10 @@ change to those paths and mention the figures in the pull request.
 
 Branches: `develop` receives the work, `main` holds what is ready to release. Open pull requests against `develop`;
 maintainers merge `develop` into `main` through a pull request when preparing a release. Both branches are protected
-and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request and push.
+and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request and push; a pull request also runs
+`Dependency review`, which fails when it adds a dependency with a known vulnerability (moderate or higher) or a
+license that is not permissive. The code in `src/` is built with every security rule of the .NET analyzers: a false
+positive is suppressed where it occurs, with its reason.
 
 - Keep changes focused; one topic per pull request.
 - Give the pull request a Conventional Commits title (see above).

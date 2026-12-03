@@ -4,6 +4,7 @@ Homeostat changes what a running application does: it can pause consumers, turn 
 scale deployments and fail over. Treat its endpoints as administrative interfaces and its permissions as those of an
 operator. This page collects, for the people who deploy and operate Homeostat, the hardening steps that the other
 pages describe one by one. To report a vulnerability, see the [security policy](https://github.com/engineering87/Homeostat/blob/main/SECURITY.md).
+How Homeostat itself is developed and released securely is described in [Security practices](security-practices.md).
 
 ## Checklist
 

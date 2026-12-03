@@ -50,7 +50,10 @@ internal sealed class HttpClientWindow
             {
                 // Reservoir sampling: every request of the window has the same chance to be kept,
                 // so the p95 reflects the whole interval and not only its beginning.
+                // Which sample to replace: statistics, not security (nothing is gained by predicting it).
+                #pragma warning disable CA5394
                 var slot = Random.Shared.NextInt64(_total);
+                #pragma warning restore CA5394
                 if (slot < MaxLatencySamples)
                 {
                     _latenciesMs[(int)slot] = latency.TotalMilliseconds;
