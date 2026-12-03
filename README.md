@@ -250,7 +250,9 @@ and [recipes](docs/recipes.md) for common scenarios.
 
 Homeostat `1.0.0-rc.2` is a release candidate: the API is expected to be final, and changes before 1.0.0 will be
 limited to fixes found while it is tried. The [roadmap](docs/ROADMAP.md) lists what comes after 1.0.
-Questions, feedback and ideas are welcome in the [issues](https://github.com/engineering87/Homeostat/issues).
+Questions, ideas and stories of how you use it are welcome in the
+[discussions](https://github.com/engineering87/Homeostat/discussions); bugs go to the
+[issues](https://github.com/engineering87/Homeostat/issues).
 
 ## Contributing
 

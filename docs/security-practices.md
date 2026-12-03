@@ -17,7 +17,7 @@ the reason.
 | FLOSS, OSI-approved license in a standard place (`floss_license`, `floss_license_osi`, `license_location`) | MIT, in [LICENSE](https://github.com/engineering87/Homeostat/blob/main/LICENSE); every dependency of the packages has a permissive license, and `Dependency review` refuses others |
 | Documentation of use and of the interface (`documentation_basics`, `documentation_interface`) | The [documentation site](https://engineering87.github.io/Homeostat/), with an API reference generated from the XML documentation, which every public member must have (missing comments fail CI) |
 | HTTPS (`sites_https`) | GitHub, GitHub Pages and NuGet, all over HTTPS |
-| Searchable discussion (`discussion`) | [GitHub issues](https://github.com/engineering87/Homeostat/issues): public, searchable, addressable by URL |
+| Searchable discussion (`discussion`) | [GitHub Discussions](https://github.com/engineering87/Homeostat/discussions) and [issues](https://github.com/engineering87/Homeostat/issues): public, searchable, addressable by URL |
 | English (`english`) | Documentation, code, comments and issues are in English |
 | Maintained (`maintained`) | Commits, releases and dependency updates (Dependabot) every week |
 

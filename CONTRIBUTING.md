@@ -5,6 +5,7 @@ pull requests and, for maintainers, releases.
 
 ## Before you start
 
+- For questions, ideas and help, use the [discussions](https://github.com/engineering87/Homeostat/discussions).
 - For bugs, open an issue with a minimal reproduction.
 - For new features, open an issue first to discuss the design: Homeostat acts in production, so
   safety and predictability matter more than feature count.
