@@ -55,7 +55,11 @@ public static class HomeostatDataExtensions
                     var command = connection.CreateCommand();
                     await using (command.ConfigureAwait(false))
                     {
+                        // The probe's own query, set by the application in code or configuration (see
+                        // DatabaseProbeOptions.CommandText), never from request input: nothing to parameterize.
+                        #pragma warning disable CA2100
                         command.CommandText = commandText;
+                        #pragma warning restore CA2100
                         command.CommandTimeout = commandTimeout;
                         await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
                     }

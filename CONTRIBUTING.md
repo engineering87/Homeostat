@@ -5,6 +5,7 @@ pull requests and, for maintainers, releases.
 
 ## Before you start
 
+- For questions, ideas and help, use the [discussions](https://github.com/engineering87/Homeostat/discussions).
 - For bugs, open an issue with a minimal reproduction.
 - For new features, open an issue first to discuss the design: Homeostat acts in production, so
   safety and predictability matter more than feature count.
@@ -33,6 +34,9 @@ To run one of the integration tests locally:
 docker run -d -p 9092:9092 apache/kafka:3.8.0
 HOMEOSTAT_TEST_KAFKA=localhost:9092 dotnet test tests/Homeostat.IntegrationTests --filter "FullyQualifiedName~KafkaTests"
 ```
+
+[`tests/Homeostat.Tests/README.md`](tests/Homeostat.Tests/README.md) describes how the tests are organized, the
+shared test helpers (a store and a coordinator that fail on demand, a log collector), and how to measure coverage.
 
 `DocumentationTests` checks that the limits and timeouts stated in `docs/` are the ones the code uses, and that the
 stability of each package is the same in its project, `docs/packages.md`, `docs/versioning.md` and its NuGet readme.
@@ -145,13 +149,16 @@ change to those paths and mention the figures in the pull request.
 
 Branches: `develop` receives the work, `main` holds what is ready to release. Open pull requests against `develop`;
 maintainers merge `develop` into `main` through a pull request when preparing a release. Both branches are protected
-and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request and push.
+and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request and push; a pull request also runs
+`Dependency review`, which fails when it adds a dependency with a known vulnerability (moderate or higher) or a
+license that is not permissive. The code in `src/` is built with every security rule of the .NET analyzers: a false
+positive is suppressed where it occurs, with its reason.
 
 - Keep changes focused; one topic per pull request.
 - Give the pull request a Conventional Commits title (see above).
-- Add or update tests for behavior changes. For arithmetic that turns numbers into decisions (ratios, percentiles,
-  trends, windows), add a property to `PropertyTests` (FsCheck) as well: it checks an invariant against hundreds of
-  generated inputs, and reports the smallest failing case.
+- Add or update tests for behavior changes, in the folder of their area (see the tests' README). For arithmetic that
+  turns numbers into decisions (ratios, percentiles, trends, windows), add a property to `PropertyTests` (FsCheck) as
+  well: it checks an invariant against hundreds of generated inputs, and reports the smallest failing case.
 - Public APIs must have XML documentation: missing comments are build warnings, and errors in CI.
 - New guardrail-relevant behavior must default to the safe option.
 - Check the change against the [design decisions](docs/decisions.md): a change that goes against one needs a new
@@ -159,34 +166,68 @@ and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request an
   that contradict a decision are answered by pointing to it, so review cycles do not undo earlier fixes.
 - Update `CHANGELOG.md` under `[Unreleased]`.
 
+## Licensing of contributions
+
+Homeostat is released under the [MIT license](LICENSE).
+
+- **Your contribution is licensed under MIT too.** By opening a pull request, or submitting a change in any other way,
+  you license it under the MIT license of the project, and you confirm that you wrote it, or have the right to submit
+  it under that license (as the GitHub Terms of Service also state for contributions to a public repository).
+- **You keep the copyright of what you contribute.** The copyright of the project as a whole is held by its author,
+  Francesco Del Re, as the [LICENSE](LICENSE) states; the git history records who contributed what.
+- **Only code you can license.** Do not submit code copied from other projects, from answers on the web or from
+  generated output you cannot license under MIT, nor material from the book the author wrote (see
+  [Background](README.md#background)). Third-party code that a package ships comes with its license notices (see
+  `src/Homeostat.Cli/THIRD-PARTY-NOTICES.txt`).
+- **A contributor license agreement may follow.** Homeostat intends to apply to join the
+  [.NET Foundation](https://dotnetfoundation.org). If it does, contributors of substantial changes will be asked to sign
+  the Foundation's contributor license agreement; contributing implies being willing to.
+
+How the project is run, decided and handed over is described in [GOVERNANCE.md](GOVERNANCE.md).
+
 ## Releasing
 
 Maintainers only.
 
-1. Move the `[Unreleased]` entries of `CHANGELOG.md` under a new version heading.
+1. Move the `[Unreleased]` entries of `CHANGELOG.md` under a new version heading, `## [1.0.0] - <date>`: that section
+   becomes the release notes, and the `Release` workflow stops, before publishing anything, when the version has none.
 2. Merge `develop` into `main` with a pull request (squash merge, so `main` gets one commit named by the pull
-   request title; the commit lint checks the title, and the commits were checked when they reached `develop`), then
-   tag `main` with the version: `git tag v1.0.0 origin/main && git push origin v1.0.0`. The `Release` workflow refuses
-   a tag that is not on `main`. Afterwards merge `main` back into `develop`
+   request title; the commit lint checks the title, and the commits were checked when they reached `develop`).
+3. Tag `main` with the version, either way:
+   - from the command line: `git tag v1.0.0 origin/main && git push origin v1.0.0`;
+   - on GitHub: **Releases → Draft a new release**, choose a new tag `v1.0.0` on `main`, and **Publish release**. The
+     workflow adds the packages, the SBOM and the provenance to that release, and keeps what was written there.
+
+   The `Release` workflow refuses a tag that is not on `main`. Afterwards merge `main` back into `develop`
    (`git checkout develop && git merge origin/main && git push`), so the next release pull request shows only the new
    changes.
-3. The `Release` workflow builds, tests, packs (with symbols and SourceLink), signs the packages when a certificate is
-   configured, produces an SBOM and a build provenance attestation, pushes the packages to NuGet and creates a GitHub
-   release with the packages and the SBOM. Versions with a suffix (`-rc.1`) are marked as pre-releases. The version
+4. The `Release` workflow builds, tests, packs every package (with symbols and SourceLink), signs them when a
+   certificate is configured, produces an SBOM and a build provenance attestation, pushes all the packages to NuGet
+   and creates the GitHub release with the packages, the SBOM and the provenance. Versions with a suffix (`-rc.1`) are
+   marked as pre-releases. If a push fails halfway, run the workflow again: packages already on NuGet are skipped. The version
    comes from the tag (`-p:HomeostatVersion=1.0.0`); preview packages get `-preview.1` on a release and `-preview.0.rc.N` on a release candidate (see
-   [Stable and preview packages](docs/versioning.md#stable-and-preview-packages)). To promote a preview package,
+   [Stable and preview packages](docs/versioning.md#stable-and-preview-packages)). Its last job waits until nuget.org
+   has indexed every package (up to an hour), then installs the templates from nuget.org and builds a project from
+   each, as a new user would: if it fails, the release reached NuGet broken, and needs a fixed version. To promote a preview package,
    remove `<HomeostatPreview>true</HomeostatPreview>` from its project and move it to the stable rows of
    `docs/versioning.md` and `docs/packages.md` (a test checks that they agree).
 
 The workflow publishes with nuget.org [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing),
-so no API key is stored: on nuget.org, add a trusted publishing policy (owner `engineering87`, repository `Homeostat`,
-workflow `release.yml`, environment `nuget`), and save the nuget.org profile name as the repository secret
-`NUGET_USER`. The workflow runs in the `nuget` environment, where you can require a manual approval. To author-sign the packages,
-add `NUGET_SIGNING_CERTIFICATE` (the code signing certificate as a base64 PFX) and `NUGET_SIGNING_PASSWORD`, and
-register the certificate on the nuget.org account first.
-Before the first release, reserve the `Homeostat` ID prefix on nuget.org
-([ID prefix reservation](https://learn.microsoft.com/nuget/nuget-org/id-prefix-reservation)), so that no one else can
-publish a package named `Homeostat.*` and the packages show as verified.
+so no API key is stored. Set it up once:
+
+- [ ] On nuget.org, add a trusted publishing policy: owner `engineering87`, repository `Homeostat`, workflow
+  `release.yml`, environment `nuget`.
+- [ ] On GitHub, **Settings → Environments**, create the environment `nuget` (optionally with a required reviewer, to
+  approve each release before it is published).
+- [ ] Save the nuget.org profile name as the secret `NUGET_USER` (repository secret, or secret of the `nuget`
+  environment).
+- [ ] Optional, to author-sign the packages: register a code signing certificate on the nuget.org account, then save it
+  as the secrets `NUGET_SIGNING_CERTIFICATE` (base64 PFX) and `NUGET_SIGNING_PASSWORD`.
+- [ ] Reserve the `Homeostat` ID prefix on nuget.org
+  ([ID prefix reservation](https://learn.microsoft.com/nuget/nuget-org/id-prefix-reservation)), so that no one else can
+  publish a package named `Homeostat.*` and the packages show as verified. The reservation is asked for by email and
+  can take a few days, and it needs the account that owns the packages: ask for it right after the first release.
+
 After the first release, set `PackageValidationBaselineVersion` in `Directory.Build.props` to the latest
 published version (for example `1.0.0`; preview packages compare with `1.0.0-preview.1` by themselves), so that
 accidental breaking changes fail the build. A package added after that release has no baseline yet: set

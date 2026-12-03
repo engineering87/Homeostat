@@ -1,7 +1,7 @@
 # Roadmap
 
 What ships in Homeostat 1.0 and what is planned after it, organized in waves. Everything checked below ships in
-1.0.0, now available as a release candidate (`1.0.0-rc.1`); unchecked items arrive in minor versions under the
+1.0.0, now available as a release candidate (`1.0.0-rc.2`); unchecked items arrive in minor versions under the
 compatibility rules of [Versioning](versioning.md). The roadmap is indicative and changes with feedback: open an issue
 to discuss priorities.
 

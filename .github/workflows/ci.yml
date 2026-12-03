@@ -60,6 +60,43 @@ jobs:
           name: packages
           path: artifacts/*
 
+  windows:
+    # The unit tests on Windows, in a culture with a comma as the decimal separator. Both differ from the Linux job in
+    # ways that have hidden bugs before: replacing a file that another process (an antivirus scan, the search indexer)
+    # has just opened fails for a moment on Windows, and numbers read with the current culture change meaning (0.8 can
+    # read as 8). Redis and the cluster tests are skipped here: the Linux jobs run them.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Use the Italian culture
+        # Set-Culture changes the user's culture for the processes started by the next steps.
+        shell: pwsh
+        run: Set-Culture it-IT
+
+      - name: Check the culture
+        # Fails the job if the culture did not change: the tests below would otherwise pass in en-US and prove nothing.
+        shell: pwsh
+        run: |
+          $name = [System.Globalization.CultureInfo]::CurrentCulture.Name
+          Write-Output "Current culture: $name"
+          if ($name -ne 'it-IT') { throw "Expected the it-IT culture, got '$name'." }
+
+      - name: Test
+        run: dotnet test tests/Homeostat.Tests --configuration Release --verbosity normal --logger "trx;LogFilePrefix=results"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-windows
+          path: '**/TestResults/*.trx'
+
   kubernetes:
     # The Kubernetes actions against a real API server: a kind cluster, the service account and the Role documented in
     # docs/cloud.md (so a missing permission in the documentation fails here), and a PodDisruptionBudget that must

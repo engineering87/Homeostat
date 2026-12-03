@@ -15,11 +15,13 @@ dotnet tool install --global Homeostat.Cli --prerelease
 export HOMEOSTAT_URL=https://weather-api.internal
 export HOMEOSTAT_TOKEN=...            # bearer token accepted by the endpoints' policy
 
-homeostat status                      # conditions, approvals, switches, budget, recent runs
+homeostat status                      # conditions, approvals, switches, budget, healing groups, recent runs
 homeostat status --json               # the raw status
 homeostat status --fail-on-active     # exit code 3 when a condition is active (pipelines, smoke tests)
 homeostat pause --for 30m             # kill switch with automatic resume: 30m, 2h, 1d or hh:mm:ss
 homeostat resume
+homeostat pause --group reports --for 1h   # pause one healing group only (-g for short); the others go on
+homeostat resume --group reports
 homeostat approve 4f1c...             # ids are shown by 'homeostat status'
 homeostat reject 4f1c...
 homeostat release weather-feed-down   # lift the hold of a plan after a rejection
@@ -54,8 +56,18 @@ endpoints (`MapHomeostatAlerts`), and the other commands except `replay` the con
 state](persistence-and-clusters.md#shared-control-state): with a shared store, they apply to every instance, whichever
 instance answers the request (`switch on --instance` excepted). When the store is down, `pause` and `switch off` still
 apply at once on the instance that answers and exit with `0`; they reach the store, and the other instances, when it
-answers again. `resume`, `approve`, `reject`, `release` and `switch on` answer `503` and exit with `1`. `homeostat release <condition>` lifts the hold of a plan after a rejected approval, without
+answers again. `resume`, `approve`, `reject`, `release` and `switch on` answer `503` and exit with `1`; the CLI prints
+the explanation the application gives (nothing was changed, the change may still be applied so check `status` before
+trying again, or the change was not made), as the dashboard does. `homeostat release <condition>` lifts the hold of a plan after a rejected approval, without
 waiting for the condition to clear: see [Releasing a hold](healing-plans.md#releasing-a-hold).
+
+`homeostat pause --group <name> [--for <duration>]` and `homeostat resume --group <name>` pause and resume one
+[healing group](guardrails.md#healing-groups) through `POST {prefix}/groups/{name}/pause` and `.../resume`, with the same
+duration format, store behavior, error messages and exit codes as `pause` and `resume` (a group name with a slash is
+sent escaped). In an application with groups, `homeostat status` also lists them under `Groups:` (each group's state,
+`paused` or `healing`, its budget use, `EXHAUSTED` when it is used up, and why it is paused), and shows
+`(group <name>)` after each condition, approval and recent run of a group; without groups the output is unchanged.
+When the application answers `404` with a problem detail, the CLI prints it after `Not found:`.
 
 `homeostat coverage [--last 4h] [--fail-below 0.8] [--json]` shows which conditions activated, which plans ran and
 which steps never ran, over the last day unless `--last` says otherwise. With `--fail-below`, a share between 0 and 1,
@@ -101,7 +113,7 @@ homeostat status --fail-on-active    # fail the pipeline if something is still w
 ## Project templates
 
 ```bash
-dotnet new install Homeostat.Templates::1.0.0-rc.1   # a prerelease needs the explicit version until 1.0.0 ships
+dotnet new install Homeostat.Templates::1.0.0-rc.2   # a prerelease needs the explicit version until 1.0.0 ships
 
 dotnet new homeostat-webapi -o Forecast.Api      # ASP.NET Core minimal API
 dotnet new homeostat-worker -o Ingest.Worker     # worker service
@@ -109,7 +121,7 @@ dotnet new homeostat-worker -o Ingest.Worker     # worker service
 
 | Template | Contains |
 |---|---|
-| `homeostat-webapi` | A dependency with a health check, turned into a signal; a condition that renews the client and then serves cached data with a switch; the thread pool detector with an observe-only condition; Homeostat's own health check; status, control and dashboard endpoints (anonymous only in Development, policy `operations` otherwise); audit log |
+| `homeostat-webapi` | A dependency with a health check, turned into a signal; a condition that renews the client and then serves cached data with a switch; the thread pool detector with an observe-only condition; Homeostat's own health check; status, control and dashboard endpoints (anonymous only in Development, policy `operations` otherwise); a `POST /simulate/outage` endpoint, in Development only, that makes the dependency fail so you can watch Homeostat react; a launch profile that runs in Development on `http://localhost:5080`; audit log |
 | `homeostat-worker` | A `RestartableBackgroundService` worker; the memory pressure detector; a backlog probe and a condition that restarts the worker when it is stuck; a condition that restarts it when it crashed; audit log |
 
 Both start in **dry-run**: read the logs, then set `Homeostat:DryRun` to `false` in `appsettings.json` (see

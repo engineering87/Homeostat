@@ -1,0 +1,24 @@
+name: Dependency review
+
+# Fails a pull request that adds or updates a dependency with a known vulnerability of moderate severity or higher, or
+# under a license that is not permissive (the .NET Foundation, and the MIT license of the packages, need permissive
+# dependencies). It reads GitHub's dependency graph of the repository (NuGet, npm and GitHub Actions); a dependency
+# whose license it cannot detect is reported, without failing the check.
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Unlicense, MIT-0, BlueOak-1.0.0, Python-2.0, CC0-1.0

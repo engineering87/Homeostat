@@ -137,8 +137,10 @@ builder.Services.AddHomeostat(h => h.AddWebApiDefaults());   // AddWorkerDefault
 ```
 
 The [getting started guide](docs/getting-started.md) walks through this step by step, and
-[`samples/`](samples) has a web API and a worker service ready to run. Project templates are available with
-`dotnet new install Homeostat.Templates::1.0.0-rc.1`.
+[`samples/`](samples) has a web API and a worker service ready to run, and
+[From architecture to configuration](docs/architecture-examples.md) shows how to turn what you know about your own
+system into conditions and plans. Project templates are available with
+`dotnet new install Homeostat.Templates::1.0.0-rc.2`.
 
 ## What it covers
 
@@ -221,7 +223,7 @@ approved step of a plan instead of the first reaction.
 
 ## Production readiness
 
-- **Platforms**: .NET 10 (LTS). CI builds and tests on Linux; Windows and macOS are expected to work. See
+- **Platforms**: .NET 10 (LTS). CI builds and tests on Linux, and tests on Windows; macOS is expected to work. See
   [Platforms](docs/platforms.md) for the minimum versions of the client libraries.
 - **Overhead**: publishing a signal costs well under a microsecond and processing it does not allocate; see the
   [measurements](docs/performance.md).
@@ -239,26 +241,47 @@ Start in dry-run, then turn on actions one condition at a time.
 ## Documentation
 
 The [documentation index](docs/README.md) is organized as a path: [getting started](docs/getting-started.md),
-[concepts](docs/concepts.md), then reference pages for signals, conditions, healing plans, actions, guardrails,
+[concepts](docs/concepts.md), [two worked examples](docs/architecture-examples.md) from a system's architecture to its
+configuration, then reference pages for signals, conditions, healing plans, actions, guardrails,
 integrations, message brokers, cloud actions, endpoints, notifications, observability, configuration and testing,
 and [recipes](docs/recipes.md) for common scenarios.
 
 ## Status
 
-Homeostat `1.0.0-rc.1` is a release candidate: the API is expected to be final, and changes before 1.0.0 will be
+Homeostat `1.0.0-rc.2` is a release candidate: the API is expected to be final, and changes before 1.0.0 will be
 limited to fixes found while it is tried. The [roadmap](docs/ROADMAP.md) lists what comes after 1.0.
-Questions, feedback and ideas are welcome in the [issues](https://github.com/engineering87/Homeostat/issues).
+Questions, ideas and stories of how you use it are welcome in the
+[discussions](https://github.com/engineering87/Homeostat/discussions); bugs go to the
+[issues](https://github.com/engineering87/Homeostat/issues).
 
 ## Contributing
 
 Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md)
-first. Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+first. Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). How the project is run and how
+decisions are made is in [GOVERNANCE.md](GOVERNANCE.md).
+
+## Code of conduct
+
+This project has adopted the code of conduct defined by the Contributor Covenant to clarify expected behavior in our
+community. For more information see the [.NET Foundation Code of Conduct](https://dotnetfoundation.org/code-of-conduct).
+Report unacceptable behavior as described in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md#enforcement).
 
 ## Background
 
-Homeostat builds on ideas its author explores in the book
-[*Designing Self-Healing Systems with .NET*](https://link.springer.com/book/9798868831768) (Apress, 2026).
-It is an independent project: it is not the book's companion code, and it does not require the book.
+Homeostat's author also wrote the book
+[*Designing Self-Healing Systems with .NET*](https://link.springer.com/book/9798868831768) (Apress, 2026), which
+discusses self-healing as a design approach. Homeostat is a separate, independent work:
+
+- It is not the book's companion code, and it is not affiliated with, sponsored or endorsed by Apress or Springer
+  Nature.
+- Its code, documentation, examples and images were written for this project and contain no text, code listings,
+  figures or examples from the book.
+- Some of the concepts it implements are also discussed in the book. They are general concepts of the field, such as
+  the monitor, analyze, plan and execute loop of autonomic computing, and you do not need the book to use Homeostat.
+- It is released under the MIT license by its author. The book's content is protected by its own copyright and is not
+  covered by that license.
+
+Apress and Springer Nature are trademarks of their respective owners, used here only to identify the book.
 
 ## License
 

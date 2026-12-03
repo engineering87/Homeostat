@@ -8,11 +8,46 @@ has to be recreated. You will install the packages, write an action, register a 
 then let Homeostat act.
 
 > [!TIP]
-> To run something first, the complete code is in
-> [`samples/Homeostat.Samples.WeatherFeed`](../samples/Homeostat.Samples.WeatherFeed); for a worker service without
-> ASP.NET Core, see [`samples/Homeostat.Samples.Worker`](../samples/Homeostat.Samples.Worker). To start a new project
-> with everything set up, run `dotnet new install Homeostat.Templates::1.0.0-rc.1`, then `dotnet new homeostat-webapi`
-> or `dotnet new homeostat-worker` (see [Tools](tools.md)).
+> The complete code of this tutorial is in
+> [`samples/Homeostat.Samples.WeatherFeed`](https://github.com/engineering87/Homeostat/tree/main/samples/Homeostat.Samples.WeatherFeed); for a worker service without
+> ASP.NET Core, see [`samples/Homeostat.Samples.Worker`](https://github.com/engineering87/Homeostat/tree/main/samples/Homeostat.Samples.Worker).
+
+## See it react first (optional)
+
+Before writing any code, a project template shows the whole loop in a few minutes:
+
+```bash
+dotnet new install Homeostat.Templates::1.0.0-rc.2
+dotnet new homeostat-webapi --name TryHomeostat
+cd TryHomeostat
+dotnet run
+```
+
+The application listens on `http://localhost:5080`, with the Homeostat dashboard at `/homeostat/dashboard`. Its
+`/regions` endpoint reads from a simulated reference data provider. Make the provider fail:
+
+```bash
+curl -X POST http://localhost:5080/simulate/outage
+```
+
+After about 30 seconds of failed health checks, the condition activates. Homeostat starts in dry-run, so it only logs
+what it would do:
+
+```text
+warn: Homeostat.Engine.HomeostatEngine[0]
+      Condition reference-data-down is active (source reference-data, severity Unhealthy).
+warn: Homeostat.Engine.HealingRunner[0]
+      [dry-run] Condition reference-data-down: step 1/2 would execute renew-client.
+warn: Homeostat.Engine.HealingRunner[0]
+      [dry-run] Condition reference-data-down: step 2/2 would execute Turn on switch 'serve-cached-reference-data'.
+```
+
+Stop the application, start it with `dotnet run -- --Homeostat:DryRun=false` and make the provider fail again. This
+time Homeostat renews the client. Once the provider has been healthy for a minute, the condition clears and the run is
+reported as `healed by renew-client`. The condition, its plan and the endpoints are all in `Program.cs`. The worker
+template (`dotnet new homeostat-worker`) is described in [Tools](tools.md#project-templates).
+
+The rest of this page builds the same loop, step by step, in your own application.
 
 ## 1. Install
 
@@ -21,7 +56,7 @@ dotnet add package Homeostat --prerelease
 dotnet add package Homeostat.HealthChecks --prerelease
 ```
 
-`--prerelease` is needed while the current version is a release candidate (`1.0.0-rc.1`); drop it once 1.0.0 is
+`--prerelease` is needed while the current version is a release candidate (`1.0.0-rc.2`); drop it once 1.0.0 is
 published. See [Versioning](versioning.md). The examples below need `using Homeostat;`,
 `using Homeostat.Healing;` (for `IHealingAction`) and `using Microsoft.Extensions.Diagnostics.HealthChecks;` (for
 the health check).

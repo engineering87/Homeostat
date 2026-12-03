@@ -1,0 +1,8 @@
+/* Loaded by the modern template after its own styles (docfx.json lists this folder last among the templates). */
+
+/* The logo of the navigation bar: assets/icon.png is 128 pixels, shown at the height of the bar. */
+#logo {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-right: 0.5rem;
+}

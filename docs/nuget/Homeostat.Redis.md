@@ -8,7 +8,7 @@ Redis for Homeostat. `UseRedis` stores cooldowns, the action budget, the run and
 dotnet add package Homeostat.Redis --prerelease
 ```
 
-The current version is a release candidate (`1.0.0-rc.1`): `--prerelease` is needed until 1.0.0 is published.
+The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 
@@ -25,6 +25,8 @@ builder.Services.AddHomeostat(h => h
             .TurnOnSwitch("serve-cached-forecast")
             .OncePerCluster())));                                          // one instance acts, shared cooldown
 ```
+
+`UseRedis("redis:6379")` gives the store and the coordinator a client of their own, even when the application registers an `IConnectionMultiplexer` (a cache, for example); `UseRedis()` uses the registered one. Keep the control state on a Redis without key eviction.
 
 Redis client signals: [Integrations](https://github.com/engineering87/Homeostat/blob/main/docs/integrations.md#redis).
 

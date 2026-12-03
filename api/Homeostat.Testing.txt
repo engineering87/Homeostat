@@ -27,6 +27,7 @@ namespace Homeostat.Testing
     public static System.Threading.Tasks.Task<Homeostat.Testing.HomeostatTestHost> StartAsync(System.Action<Homeostat.HomeostatBuilder> configure, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? configureServices = null, Homeostat.Testing.HomeostatTestHostOptions? options = null, System.Threading.CancellationToken cancellationToken = default)
     public System.Threading.Tasks.Task<Homeostat.Healing.PendingApproval> WaitForApprovalAsync(string conditionName, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default)
     public System.Threading.Tasks.Task WaitForConditionAsync(string conditionName, Homeostat.Conditions.ConditionStatus status, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default)
+    public System.Threading.Tasks.Task WaitForIdleAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default)
     public System.Threading.Tasks.Task<Homeostat.Healing.HealingRunResult> WaitForRunAsync(string conditionName, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default)
   public sealed class HomeostatTestHostOptions
     public HomeostatTestHostOptions()

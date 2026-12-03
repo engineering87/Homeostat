@@ -17,9 +17,22 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="FsCheck" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
+
+  <!-- dotnet test, the IDEs and CI run the tests through VSTest. Stryker's runner needs the Microsoft Testing Platform:
+       set HOMEOSTAT_MUTATION_TESTING=true for a mutation run (see README.md), and rebuild without it afterwards. -->
+  <ItemGroup Condition="'$(HOMEOSTAT_MUTATION_TESTING)' != 'true'">
+    <PackageReference Include="xunit.v3.mtp-off" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HOMEOSTAT_MUTATION_TESTING)' == 'true'">
+    <PackageReference Include="xunit.v3.mtp-v2" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(HOMEOSTAT_MUTATION_TESTING)' == 'true'">
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Homeostat\Homeostat.csproj" />
@@ -44,6 +57,7 @@
     <ProjectReference Include="..\..\src\Homeostat.Polly\Homeostat.Polly.csproj" />
     <ProjectReference Include="..\..\src\Homeostat.Redis\Homeostat.Redis.csproj" />
     <ProjectReference Include="..\..\src\Homeostat.Testing\Homeostat.Testing.csproj" />
+    <ProjectReference Include="..\..\samples\Homeostat.Samples.Architectures\Homeostat.Samples.Architectures.csproj" />
   </ItemGroup>
 
   <ItemGroup>

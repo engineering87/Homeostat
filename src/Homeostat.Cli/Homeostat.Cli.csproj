@@ -15,7 +15,8 @@
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <!-- GeneratePathProperty: its THIRD-PARTY-NOTICES.TXT, the one of the .NET libraries the tool ships, is packed below. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
   </ItemGroup>
 
@@ -30,6 +31,10 @@
   <ItemGroup>
     <None Include="..\..\docs\nuget\Homeostat.Cli.md" Pack="true" PackagePath="\README.md" />
     <None Include="..\..\assets\icon.png" Pack="true" PackagePath="\" />
+
+    <!-- A tool package contains the libraries it runs with: their licenses go with them. -->
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+    <None Include="$(PkgMicrosoft_Extensions_Configuration_Json)\THIRD-PARTY-NOTICES.TXT" Pack="true" PackagePath="\THIRD-PARTY-NOTICES.dotnet.txt" Visible="false" />
   </ItemGroup>
 
 </Project>

@@ -6,9 +6,107 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-Nothing yet.
+## [1.0.0-rc.2] - 2026-12-03
 
-## [1.0.0-rc.1] - 2026-11-05
+Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
+ships for the first time with this version. The public API is the one of 1.0.0-rc.1, plus
+`HomeostatTestHost.WaitForIdleAsync`.
+
+### Added
+
+- `HomeostatTestHost.WaitForIdleAsync`: waits until the background work has ended (healing runs, the read-back of the
+  store after a change), so a test can arrange an order of events without work started earlier running behind its back.
+- The `homeostat-webapi` template has a `POST /simulate/outage` endpoint, in Development only, that makes its
+  dependency fail, to watch Homeostat react without changing any code. [Getting started](docs/getting-started.md) now
+  begins with it.
+
+### Changed
+
+- Internal: the calls to the application's code during a step (actions, compensating actions, verifiers) go through
+  one component that stops waiting at the deadline and abandons a call that ignores its token; the step's services and
+  the host's stopping token are passed explicitly instead of through ambient state; metric tags and budget checks are
+  built in one place. No change in behavior, logs or public API.
+- Internal: the healing runner is split into parts with one job each (admission, cluster leases, approvals, budgets,
+  step execution, switch claims, recording, telemetry), around a run object that carries what they share. Every log
+  entry keeps the `Homeostat.Engine.HealingRunner` category. No change in behavior, logs or public API.
+- Internal: a change of the control state kept until the store shows it (a pause, a switch turned off, a release) has
+  an explicit lifecycle, pending, held back, written or refused, with pure transitions replacing three flags set from
+  four places. Property tests (FsCheck) check it decides exactly as the flags did, and its invariants: once the store
+  answered, a change is never written again; until then, it applies on top of every read. No change in behavior.
+- Internal: the shared control state is split into its view (and the order its changes are raised in), the changes
+  made on this instance until the store shows them, and the reads of the store, which stay in `SharedControl`. No
+  change in behavior, logs or public API.
+
+### Fixed
+
+- `dotnet run` on a project created from the `homeostat-webapi` template runs in Development, on
+  `http://localhost:5080`: without a launch profile it ran in Production, where the dashboard and the control endpoints
+  need an authorization policy, so the dashboard the template promises did not open.
+- `homeostat coverage --fail-below` reads its value with a dot as the decimal separator on every machine: in a culture
+  with a comma (it-IT, de-DE, fr-FR...) `0.8` was refused as out of range.
+- The file store tries again, briefly, when Windows refuses for a moment to replace its file because another process
+  (an antivirus scan, the search indexer) has just opened it, instead of failing the write.
+- The documentation site: the links of its home page and the Documentation menu no longer lead to a 404 (they were
+  resolved from the site folder instead of `docs/`), the logo fits the navigation bar, and the API reference opens on
+  the `Homeostat` namespace.
+- The `Homeostat.Cli` package carries the license notices of the libraries it ships (a .NET tool contains them):
+  `THIRD-PARTY-NOTICES.txt`, and the notices of the .NET libraries as published with them. A test checks that the file
+  names exactly the libraries the tool ships.
+
+### Security
+
+- `Homeostat.Aspire.Hosting` depends on Aspire.Hosting 13.6.5, which fixes the high-severity advisory
+  GHSA-f7vh-h5g3-7jrh of 13.6.4.
+
+### Build
+
+- CI runs the unit tests on Windows too, in the it-IT culture.
+- A test of switch claims during a store outage no longer fails at random on a busy machine: it waits for the
+  background read-back started by its first change before it simulates the outage.
+- Tests: one test class per part of the healing runner, covering what it does when the store or the coordinator
+  fails (the cluster lease kept for the cooldown when the plan state cannot be saved, a compensation the store cannot
+  count, an approval the store cannot keep, among others). The test files are grouped in folders by area, with shared
+  helpers: a store and a coordinator that fail on demand, and a log collector. `tests/Homeostat.Tests/README.md`
+  describes them, and how to measure coverage.
+- Mutation testing of the healing runner's parts with Stryker.NET (a local tool, `dotnet tool restore`), through its
+  Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
+  for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
+  reviewed and change nothing observable (the last two that did, cluster edge cases, now have tests).
+- Releases can also be started from GitHub (Draft a new release): the release workflow adds the packages, the SBOM and
+  the provenance to that release. The release notes are the CHANGELOG.md section of the version, and a version without
+  one stops the workflow before anything is published.
+- Dependencies: `Microsoft.Extensions.*` and `Microsoft.EntityFrameworkCore.Relational` 10.0.15, `StackExchange.Redis`
+  3.4.35; for the tests, `Microsoft.NET.Test.Sdk` 18.12.0 (which fixes a vulnerability of the test platform) and xUnit
+  4.0.3; the CodeQL, Scorecard, SBOM and pull request title actions. The packages declare the same dependencies as
+  before, at the new versions. Dependabot now updates only the packages the projects reference: it was adding
+  transitive dependencies as direct references, some pinned to older versions.
+- Security checks: the code that ships is built with every security rule of the .NET analyzers (the four false
+  positives are suppressed where they occur, with their reason); pull requests run a dependency review that fails on a
+  known vulnerability of moderate severity or higher, or on a license that is not permissive. A new page,
+  [Security practices](docs/security-practices.md), shows how the project meets the OpenSSF Best Practices criteria.
+- Community files: the code of conduct is the full Contributor Covenant 2.1, with an address to report to;
+  `CONTRIBUTING.md` states under which license contributions come in and who holds their copyright; `GOVERNANCE.md`
+  describes the roles, how decisions are made and recorded, and how the project would change hands.
+- Mutation testing of the shared control state (`stryker-config.shared-control.json`), and tests of what an outage of
+  the store logs (one warning, then debug entries, then its end once) and of a store record with two pauses of one group
+  (the later decision counts), which mutants showed were not covered.
+- A test of a deferred switch turn-off refused by the store no longer fails at random on a busy machine: it waits for
+  the warning, which is logged off the refresh that wrote the change, as its twin test for the pause already did.
+- The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
+  fail on a busy machine.
+- Tests of the last two cluster edge cases that mutants showed were not covered: a cluster lease granted after
+  Homeostat stopped waiting for it is released at once, and the end of a `HoldAtMost` leaves alone a claim of the switch
+  made since by other means.
+- The release workflow ends by installing the release as a user would: it waits until nuget.org has indexed every
+  package, then builds a project from each template against nuget.org alone.
+- `.github/CODEOWNERS` asks the maintainers for a review of every pull request.
+- Tests: the tests written for the defects found by the reviews before 1.0 are with the tests of their subject, instead
+  of in a folder per review, and a test checks that every test the documentation names exists. Eight hand-written
+  failing or silent stores are replaced by `FaultyStore`, which can now also stop answering until released.
+
+## 1.0.0-rc.1 - 2026-11-11
+
+Not published to NuGet: see 1.0.0-rc.2, which includes all of it.
 
 First release candidate of Homeostat, a self-healing library for .NET 10 applications. Homeostat turns health
 information (detectors, metrics, probes, health checks, broker and cloud statistics, external alerts) into signals,
@@ -32,7 +130,7 @@ expected to stay stable through 1.0.0.
 - Shared control state: the pause, the application switches and the approval requests are kept in the store, so with
   a shared store a pause, a switch or an answer given on one instance applies to every instance within
   `HomeostatOptions.ControlRefreshInterval` (5 seconds by default). `IHomeostatStore` gains `GetControlStateAsync`,
-  `SetPauseAsync`, `SetSwitchAsync`, `TryClaimSwitchAsync`, `TryReleaseSwitchAsync` (atomic ownership of the
+  `TrySetPauseAsync`, `TrySetSwitchAsync`, `TryClaimSwitchAsync`, `TryReleaseSwitchAsync` (atomic ownership of the
   switches a cluster plan turns on), `AddApprovalAsync`, `TryResolveApprovalAsync` and `RemoveApprovalAsync`, with
   `ControlState`, `PauseState`, `SwitchState` and `ApprovalRecord`. The file store keeps the pause and the switches
   turned on by a person or by code across restarts; Redis keeps everything, shared, under keys with the `{control}`
@@ -52,6 +150,21 @@ expected to stay stable through 1.0.0.
 - Tracing and metrics (`Homeostat` activity source and meter); gauges `homeostat.conditions`,
   `homeostat.approvals.pending`, `homeostat.switches.on`, `homeostat.paused`, `homeostat.dry_run`.
 - Homeostat's own health check (`AddHomeostatCheck`).
+
+#### Healing groups (modular monoliths)
+
+- A condition can belong to a healing group, typically one module of a modular monolith (`InGroup("reports")`, or the
+  `Group` key in configuration). The group is shown on conditions, runs, approvals and events, in the status, the
+  dashboard and the CLI, and as a tag on metrics and traces.
+- Group guardrails inside the global ones, set with `ConfigureGroup(group, g => ...)`: an action budget per group, so
+  one module cannot spend the actions of the others, and a limit on concurrent runs per group, so a long run in one
+  module does not hold another.
+- A group can be paused alone (`IHomeostatControl.PauseGroupAsync`, `POST /homeostat/groups/{group}/pause`, the
+  dashboard, `homeostat pause --group`), on every instance, with the same decision order and fail-closed rules as the
+  global pause; maintenance windows can apply to some groups only (`ForGroups`).
+- The store contract adds group budgets and group pauses, implemented by the memory, file and Redis stores. The
+  Homeostat health check reports an exhausted group budget or a paused group.
+- [From architecture to configuration](docs/architecture-examples.md) has a third example, a modular monolith.
 
 #### Conditions
 
@@ -231,6 +344,12 @@ All actions require approval by default.
   resources in the Aspire dashboard.
 - Grafana dashboard in `deploy/grafana`.
 
+#### Documentation and samples
+
+- [From architecture to configuration](docs/architecture-examples.md): two worked examples, a forecast API and a
+  telemetry ingestion service, that turn what a team knows about its system into conditions and plans, with the
+  sample `samples/Homeostat.Samples.Architectures` and scenario tests that check each decision.
+
 #### Testing
 
 - `Homeostat.Testing`: in-memory test host with simulated time, `HealingContextFactory`, HTTP fault injection;
@@ -239,7 +358,7 @@ All actions require approval by default.
 
 #### Trimming and Native AOT
 
-- Every library except `Homeostat.Aspire.Hosting` and the tools is `IsAotCompatible` and builds without trimming or AOT warnings. JSON is written
+- Every library except `Homeostat.Aspire.Hosting`, `Homeostat.EntityFrameworkCore` and the tools is `IsAotCompatible` and builds without trimming or AOT warnings. JSON is written
   with source-generated metadata or `JsonNode` (stores, audit log, recordings, notifiers, Kubernetes, Azure and Artemis
   requests); the endpoints use the request delegate generator and write their answers, problem details included,
   without reflection.
@@ -284,9 +403,8 @@ All actions require approval by default.
   clears, for actions whose effect can keep their own condition active.
 - `SwitchState.RenewedAt`: the instance that turned on a switch for a cluster plan renews it; when that instance
   stops or crashes, another instance turns the switch off as soon as the condition is not active there.
-- The pause and the switches are written in decision order: `IHomeostatStore.TrySetPauseAsync` and `TrySetSwitchAsync`
-  replace `SetPauseAsync` and `SetSwitchAsync`, and `TryReleaseSwitchAsync` takes the time the release was decided.
-  Every write carries the time of its decision, and the store refuses one older than the latest decision about the same
+- The pause and the switches are written in decision order. Every write (`IHomeostatStore.TrySetPauseAsync`,
+  `TrySetSwitchAsync`, `TryReleaseSwitchAsync`) carries the time of its decision, and the store refuses one older than the latest decision about the same
   pause or switch, so a write that timed out on the instance but reached the store later cannot undo a newer decision
   (a switch turned back on after it was turned off, a pause ended by an older resume). On a tie, a decision that makes
   Homeostat do less wins. `TryClaimSwitchAsync` follows the same order, and a renewal only updates the claim it renews.
@@ -452,7 +570,7 @@ Also, compared with earlier builds:
 ### Platform
 
 - Targets .NET 10 (LTS). .NET 8 and .NET 9 reach end of support on November 10, 2026.
-- Dependencies: Microsoft.Extensions 10.0.14, Polly.Core 8.9.0, StackExchange.Redis 3.4.29,
+- Dependencies: Microsoft.Extensions 10.0.14, Polly.Core 8.9.1, StackExchange.Redis 3.4.29,
   Azure.Messaging.ServiceBus 7.21.0, RabbitMQ.Client 7.2.2, Confluent.Kafka 2.16.0, MongoDB.Driver 3.13.0,
   Aspire.Hosting 13.6.4, Microsoft.FeatureManagement 4.8.0, OpenFeature 2.14.1, System.CommandLine 2.0.14,
   Microsoft.Extensions.TimeProvider.Testing 10.11.0; analyzers on Microsoft.CodeAnalysis.CSharp 5.0.0 (the Roslyn of
@@ -612,6 +730,43 @@ repository (version `0.1.0` in the project files):
 - The CLI keeps carriage returns out of the terminal; HOMEO002 is no longer silenced by a LINQ `Where` inside the
   condition.
 - `HomeostatOptions`, `RedisStoreOptions` and the built-in detector options are validated at startup.
+- A resume or a switch turn-on that times out is reversed toward the safe side whatever this instance's view showed:
+  Homeostat pauses again (recorded as by "Homeostat (a resume that timed out)") and the switch is turned off, so a late
+  write that reaches the store cannot undo a newer decision made on another instance.
+- Trend and anomaly windows keep at most 8,704 points whatever the order of the timestamps: two producers interleaving
+  past timestamps on one source no longer grow a window with the signal rate.
+- A run whose undo is refused because the abandoned action still runs ends `Failed` instead of escalating to the next
+  step from a half-done change.
+- A run stopped before its first step (the condition cleared, Homeostat paused, the run suppressed) no longer starts the
+  cooldown.
+- `HoldAtMost` on a `OncePerCluster()` switch is enforced by the other instances when the owner is gone, even while the
+  condition stays active there.
+- An answer to an approval request that this instance withdrew while the store failed is refused instead of reported as
+  accepted.
+- Run records without steps (a hand-edited file, a custom store) no longer break adaptive plans, the coverage report or
+  the status and history endpoints.
+- The final seasonal baseline save at shutdown follows the host's shutdown token.
+- `GET /homeostat/status` answered 500 while an approval was pending for a signal whose value was not a finite number:
+  the endpoints write `NaN` and the infinities as strings.
+- The CLI and the dashboard show the explanation of a refused or uncertain change (the problem's `detail`), not only
+  the status code.
+- The Homeostat health check no longer returns the store's exception (its message can name servers): the result is
+  Degraded with a description, and the exception is logged.
+- HOMEO002 is not reported for a condition configured through an extension method on `ConditionBuilder`; HOMEO003
+  treats arrow-bodied methods and lambdas alike and does not report already completed tasks.
+- Aspire: the root prefix `/` gives `/dashboard`, `/pause` and `/resume` instead of `//dashboard`.
+- `HomeostatTestHost.DisposeAsync` can be called twice.
+- OpenFeature: switch changes made in quick succession are all announced (the SDK's event channel holds one event; the
+  provider now waits for room and merges the changes made meanwhile).
+- RabbitMQ: a pause whose cancel timed out no longer leaves the queue without a consumer after the resume: the resume
+  cancels the old subscription again before subscribing.
+- Azure Front Door: when disabling an origin fails half way (the request or the check of the group throws), the origin
+  is enabled again before the step reports the error.
+- `UseRedis(connectionString)` keeps Homeostat's state on its own client, whatever `IConnectionMultiplexer` the
+  application registers.
+- Docs: start a consumer you created only after checking `IHomeostatConsumers.IsPaused`, since the pause applied at
+  registration runs on another thread; verify a release with the package attached to the GitHub release (nuget.org
+  adds its own signature, so its copy differs from the attested one).
 
-[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.1...HEAD
-[1.0.0-rc.1]: https://github.com/engineering87/Homeostat/releases/tag/v1.0.0-rc.1
+[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/engineering87/Homeostat/releases/tag/v1.0.0-rc.2

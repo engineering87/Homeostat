@@ -167,7 +167,10 @@ internal sealed class MetricWatch
             else
             {
                 // Reservoir sampling keeps percentiles representative of the whole interval.
+                // Which sample to replace: statistics, not security (nothing is gained by predicting it).
+                #pragma warning disable CA5394
                 var slot = Random.Shared.NextInt64(_count);
+                #pragma warning restore CA5394
                 if (slot < MaxSamples)
                 {
                     _samples[(int)slot] = value;

@@ -1,13 +1,17 @@
 name: Release
 
-# Publishes the packages to NuGet and creates a GitHub release when a version tag is pushed:
-#   git tag v1.0.0 && git push origin v1.0.0
+# Publishes every package to NuGet and the GitHub release when a version tag reaches main, either way:
+#   - from the command line: git tag v1.0.0 origin/main && git push origin v1.0.0
+#   - from GitHub: Releases > Draft a new release, a new tag v1.0.0 on main, Publish release (the workflow then adds the
+#     packages, the SBOM and the provenance to that release, and keeps its text)
+# The release notes are the CHANGELOG.md section of the version: without one, nothing is published.
 # Publishes with nuget.org trusted publishing: no stored API key. Requires a trusted publishing policy on nuget.org
 # (owner engineering87, repository Homeostat, workflow release.yml, environment nuget) and the secret NUGET_USER (the
 # nuget.org profile name of the policy owner). Optional: NUGET_SIGNING_CERTIFICATE
 # (a code signing certificate as base64 PFX, registered on nuget.org) and NUGET_SIGNING_PASSWORD sign the packages.
 # Every release carries an SBOM (SPDX) and a build provenance attestation for each package, also attached to the
-# release as homeostat-<version>.intoto.jsonl: see SECURITY.md.
+# release as homeostat-<version>.intoto.jsonl: see SECURITY.md. Once nuget.org has indexed the packages, the verify job
+# installs them as a user would.
 
 on:
   push:
@@ -24,6 +28,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     environment: nuget
+    outputs:
+      packages: ${{ steps.packages.outputs.ids }}
     permissions:
       contents: write      # the GitHub release
       id-token: write      # signing the provenance attestations and the nuget.org trusted publishing login
@@ -51,8 +57,8 @@ jobs:
       # Only what reached main through a reviewed, checked pull request is published: a tag on develop or on a
       # feature branch stops here.
       - name: Check that the tag is on main
+        # The checkout above fetched every branch (fetch-depth: 0), so origin/main is already here.
         run: |
-          git fetch --no-tags origin main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::The tag points to a commit that is not on main. Merge develop into main first, then tag main."
             exit 1
@@ -70,6 +76,25 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
+      - name: Release notes from the changelog
+        # The section "## [<version>] - <date>" of CHANGELOG.md, up to the next version, with its links made absolute
+        # (relative links do not resolve in a release). Checked before anything is built: a release without notes
+        # stops here, before any package is published.
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md \
+            | perl -pe 's{\]\((?!https?://|#|mailto:)([^)]+)\)}{](https://github.com/$ENV{GITHUB_REPOSITORY}/blob/$ENV{GITHUB_REF_NAME}/$1)}g' \
+            > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md has no section for $VERSION: add '## [$VERSION] - <date>' with the changes, then tag again."
+            exit 1
+          fi
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+
       - name: Restore
         # Every package version is fixed in Directory.Packages.props (central package management, no ranges or
         # floating versions), so the restore resolves exactly the reviewed versions.
@@ -83,6 +108,19 @@ jobs:
 
       - name: Pack
         run: dotnet pack Homeostat.slnx --configuration Release --no-build -p:HomeostatVersion=$VERSION --output artifacts
+
+      - name: Package list
+        # Every package as id/version, for the check on nuget.org after the release. Read from each .nuspec: preview
+        # packages have versions of their own (1.0.0-preview.0.rc.2 next to 1.0.0-rc.2).
+        id: packages
+        run: |
+          ids=$(for package in artifacts/*.nupkg; do
+            nuspec=$(unzip -p "$package" '*.nuspec')
+            id=$(echo "$nuspec" | grep -oPm1 '(?<=<id>)[^<]+')
+            version=$(echo "$nuspec" | grep -oPm1 '(?<=<version>)[^<]+')
+            echo "$id/$version"
+          done | tr '\n' ' ')
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
 
       - name: Sign packages
         # Only when a certificate is configured; nuget.org then also checks the signature against the certificate
@@ -109,7 +147,7 @@ jobs:
 
       - name: SBOM
         # The dependencies of every package, from the build output (.deps.json), in SPDX.
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: ./src
           format: spdx-json
@@ -117,7 +155,8 @@ jobs:
           upload-release-assets: false
 
       - name: Build provenance
-        # Signed statements that each package was built by this workflow from this commit:
+        # Signed statements that each package was built by this workflow from this commit. They match the packages
+        # attached to the GitHub release; the copies on nuget.org carry its repository signature as well, so they differ:
         #   gh attestation verify Homeostat.1.0.0.nupkg --repo engineering87/Homeostat
         id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -154,6 +193,54 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=""
-          if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" artifacts/* --title "Homeostat $VERSION" --generate-notes $prerelease
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # Created on GitHub (Draft a new release): the files are added to it, and the text written there is kept.
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+          else
+            prerelease=""
+            if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release create "$GITHUB_REF_NAME" artifacts/* --title "Homeostat $VERSION" --notes-file "$NOTES" $prerelease
+          fi
+
+  verify:
+    # Installs the release as a user would, once nuget.org has indexed it: every package is there, and a project from
+    # each template builds against nuget.org alone. A release published broken is found here, not by a user.
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Wait for nuget.org
+        # Indexing usually takes a few minutes, sometimes much longer: wait up to an hour.
+        env:
+          PACKAGES: ${{ needs.release.outputs.packages }}
+        run: |
+          for package in $PACKAGES; do
+            id="${package%%/*}"
+            version="${package#*/}"
+            lower_id=$(echo "$id" | tr '[:upper:]' '[:lower:]')
+            lower_version=$(echo "$version" | tr '[:upper:]' '[:lower:]')
+            url="https://api.nuget.org/v3-flatcontainer/$lower_id/$lower_version/$lower_id.$lower_version.nupkg"
+            until curl --silent --fail --head --output /dev/null "$url"; do
+              if (( SECONDS > 3600 )); then
+                echo "::error::$id $version is not on nuget.org after an hour."
+                exit 1
+              fi
+              sleep 60
+            done
+            echo "$id $version is on nuget.org."
+          done
+
+      - name: Create and build each template from nuget.org
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dotnet new install "Homeostat.Templates::$version"
+          for template in homeostat-webapi homeostat-worker; do
+            project="$RUNNER_TEMP/$template"
+            dotnet new "$template" --name SmokeApp --output "$project"
+            dotnet build "$project" --configuration Release -warnaserror
+          done
