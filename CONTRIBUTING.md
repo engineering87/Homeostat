@@ -152,15 +152,34 @@ and run the same checks (`CI`, `CodeQL`, `Commit lint`) on every pull request an
 
 - Keep changes focused; one topic per pull request.
 - Give the pull request a Conventional Commits title (see above).
-- Add or update tests for behavior changes, in the folder of their area (see the tests' README). For arithmetic that turns numbers into decisions (ratios, percentiles,
-  trends, windows), add a property to `PropertyTests` (FsCheck) as well: it checks an invariant against hundreds of
-  generated inputs, and reports the smallest failing case.
+- Add or update tests for behavior changes, in the folder of their area (see the tests' README). For arithmetic that
+  turns numbers into decisions (ratios, percentiles, trends, windows), add a property to `PropertyTests` (FsCheck) as
+  well: it checks an invariant against hundreds of generated inputs, and reports the smallest failing case.
 - Public APIs must have XML documentation: missing comments are build warnings, and errors in CI.
 - New guardrail-relevant behavior must default to the safe option.
 - Check the change against the [design decisions](docs/decisions.md): a change that goes against one needs a new
   argument in the pull request, and the decision, its guarding test and this page change together. Review findings
   that contradict a decision are answered by pointing to it, so review cycles do not undo earlier fixes.
 - Update `CHANGELOG.md` under `[Unreleased]`.
+
+## Licensing of contributions
+
+Homeostat is released under the [MIT license](LICENSE).
+
+- **Your contribution is licensed under MIT too.** By opening a pull request, or submitting a change in any other way,
+  you license it under the MIT license of the project, and you confirm that you wrote it, or have the right to submit
+  it under that license (as the GitHub Terms of Service also state for contributions to a public repository).
+- **You keep the copyright of what you contribute.** The copyright of the project as a whole is held by its author,
+  Francesco Del Re, as the [LICENSE](LICENSE) states; the git history records who contributed what.
+- **Only code you can license.** Do not submit code copied from other projects, from answers on the web or from
+  generated output you cannot license under MIT, nor material from the book the author wrote (see
+  [Background](README.md#background)). Third-party code that a package ships comes with its license notices (see
+  `src/Homeostat.Cli/THIRD-PARTY-NOTICES.txt`).
+- **A contributor license agreement may follow.** Homeostat intends to apply to join the
+  [.NET Foundation](https://dotnetfoundation.org). If it does, contributors of substantial changes will be asked to sign
+  the Foundation's contributor license agreement; contributing implies being willing to.
+
+How the project is run, decided and handed over is described in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Releasing
 

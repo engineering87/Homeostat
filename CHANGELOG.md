@@ -63,6 +63,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
   for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
   reviewed and change nothing observable, but for two cluster edge cases.
+- Community files: the code of conduct is the full Contributor Covenant 2.1, with an address to report to;
+  `CONTRIBUTING.md` states under which license contributions come in and who holds their copyright; `GOVERNANCE.md`
+  describes the roles, how decisions are made and recorded, and how the project would change hands.
 - Mutation testing of the shared control state (`stryker-config.shared-control.json`), and tests of what an outage of
   the store logs (one warning, then debug entries, then its end once) and of a store record with two pauses of one group
   (the later decision counts), which mutants showed were not covered.

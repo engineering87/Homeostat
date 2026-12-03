@@ -255,7 +255,14 @@ Questions, feedback and ideas are welcome in the [issues](https://github.com/eng
 ## Contributing
 
 Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md)
-first. Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+first. Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). How the project is run and how
+decisions are made is in [GOVERNANCE.md](GOVERNANCE.md).
+
+## Code of conduct
+
+This project has adopted the code of conduct defined by the Contributor Covenant to clarify expected behavior in our
+community. For more information see the [.NET Foundation Code of Conduct](https://dotnetfoundation.org/code-of-conduct).
+Report unacceptable behavior as described in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md#enforcement).
 
 ## Background
 
