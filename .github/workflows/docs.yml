@@ -39,7 +39,8 @@ jobs:
         run: dotnet tool install --global docfx --version 2.81.0
 
       - name: Restore
-        run: dotnet restore Homeostat.slnx
+        # Locked mode: the packages recorded in the packages.lock.json files, or the restore fails.
+        run: dotnet restore Homeostat.slnx --locked-mode
 
       - name: Build the site
         # Warnings (for example links from docs/ to files outside the site, such as the changelog) are reported, not

@@ -237,6 +237,14 @@ Notes for dependencies:
 
 - Package versions live only in `Directory.Packages.props` (central package management), always as exact versions:
   no ranges (`[1.0, 2.0)`) and no floating versions (`1.*`). Project files reference packages without a version.
+- Every project records the packages it restores, transitive ones included, with their content hash in its
+  `packages.lock.json`. After changing `Directory.Packages.props`, run `dotnet restore Homeostat.slnx` (and
+  `dotnet restore tests/Homeostat.IntegrationTests`, which is outside the solution) and commit the lock files that
+  changed: CI restores in locked mode, and fails on a package that differs from them. The same holds for a Dependabot
+  pull request whose CI fails on the restore: restore on its branch and push the lock files.
+- `HomeostatILLinkVersion` in `Directory.Packages.props` fixes the version of the trimming and AOT analyzers, which the
+  SDK would otherwise take from its own runtime, changing the lock files with every SDK patch. Update it with the
+  Microsoft.Extensions servicing releases.
 - The templates reference the Homeostat packages with the token `HOMEOSTAT_VERSION`, replaced at pack time, so they
   always match the release. Other versions in the template projects (such as `Microsoft.Extensions.Hosting`) are not
   updated by Dependabot: update them with the Microsoft.Extensions servicing releases.

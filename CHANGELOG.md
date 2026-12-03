@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Build
+
+- Every project records the packages it restores, transitive ones included, with their content hash in a
+  `packages.lock.json`, and CI restores in locked mode: a package that differs in version or content fails the build.
+  The version of the trimming and AOT analyzers is fixed in `Directory.Packages.props` instead of following the SDK, so
+  the lock files do not change with every SDK patch.
+
 ## [1.0.0-rc.2] - 2026-12-03
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it

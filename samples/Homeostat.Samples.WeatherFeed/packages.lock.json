@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "homeostat": {
+        "type": "Project"
+      },
+      "homeostat.aspnetcore": {
+        "type": "Project",
+        "dependencies": {
+          "Homeostat": "[1.0.0-rc.2, )"
+        }
+      },
+      "homeostat.healthchecks": {
+        "type": "Project",
+        "dependencies": {
+          "Homeostat": "[1.0.0-rc.2, )"
+        }
+      }
+    }
+  }
+}

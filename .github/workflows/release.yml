@@ -96,9 +96,9 @@ jobs:
           echo "NOTES=$notes" >> "$GITHUB_ENV"
 
       - name: Restore
-        # Every package version is fixed in Directory.Packages.props (central package management, no ranges or
-        # floating versions), so the restore resolves exactly the reviewed versions.
-        run: dotnet restore Homeostat.slnx
+        # Locked mode: every package, transitive ones included, must match the version and content hash recorded in the
+        # packages.lock.json files, or the restore fails.
+        run: dotnet restore Homeostat.slnx --locked-mode
 
       - name: Build
         run: dotnet build Homeostat.slnx --configuration Release --no-restore -p:HomeostatVersion=$VERSION

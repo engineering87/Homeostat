@@ -17,6 +17,14 @@
     <PackageVersion>$(Version)</PackageVersion>
   </PropertyGroup>
 
+  <!--
+    The trimming and AOT analyzers at the version of Directory.Packages.props, whatever the SDK patch, so the lock files
+    are the same on every machine. Not for a Native AOT publish (tests/Homeostat.AotSmoke), which keeps the SDK's own.
+  -->
+  <ItemGroup Condition="'$(HomeostatILLinkVersion)' != '' and '$(PublishAot)' != 'true'">
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks" ILLinkPackVersion="$(HomeostatILLinkVersion)" />
+  </ItemGroup>
+
   <!-- A preview package is compared with its own previous release, which carries the same suffix. -->
   <PropertyGroup Condition="'$(HomeostatPreview)' == 'true' and '$(PackageValidationBaselineVersion)' != '' and !$(PackageValidationBaselineVersion.Contains('-'))">
     <PackageValidationBaselineVersion>$(PackageValidationBaselineVersion)-preview.1</PackageValidationBaselineVersion>

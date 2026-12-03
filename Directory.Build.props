@@ -49,6 +49,25 @@
   </PropertyGroup>
 
   <!--
+    Every package a project restores, transitive ones included, is recorded with its content hash in the project's
+    packages.lock.json. A restore on a developer machine updates the file when Directory.Packages.props changes (commit
+    it with the change); in CI the restore runs in locked mode, so a package that differs from the file, in version or
+    content, fails it.
+  -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+
+  <!--
+    A mutation run (HOMEOSTAT_MUTATION_TESTING=true) restores the tests with other packages: it keeps its own lock file
+    under obj/, so it never changes the committed one, nor fails on it.
+  -->
+  <PropertyGroup Condition="'$(HOMEOSTAT_MUTATION_TESTING)' == 'true'">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/obj/packages.mutation.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <!--
     The code that ships (src/) is checked against every security rule of the .NET analyzers (CA2100, CA3xxx, CA5xxx:
     injection, weak cryptography, insecure deserialization, certificate validation, insecure randomness...), on every
     build. A finding that is a false positive is suppressed where it occurs, with the reason next to it. Tests and samples
