@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [1.0.0-rc.2] - 2026-12-02
+## [1.0.0-rc.2] - 2026-12-03
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
 ships for the first time with this version. The public API is the one of 1.0.0-rc.1, plus
