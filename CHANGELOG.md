@@ -63,6 +63,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
   for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
   reviewed and change nothing observable, but for two cluster edge cases.
+- Releases can also be started from GitHub (Draft a new release): the release workflow adds the packages, the SBOM and
+  the provenance to that release. The release notes are the CHANGELOG.md section of the version, and a version without
+  one stops the workflow before anything is published.
 - Dependencies: `Microsoft.Extensions.*` and `Microsoft.EntityFrameworkCore.Relational` 10.0.15, `StackExchange.Redis`
   3.4.35; for the tests, `Microsoft.NET.Test.Sdk` 18.12.0 (which fixes a vulnerability of the test platform) and xUnit
   4.0.3; the CodeQL, Scorecard, SBOM and pull request title actions. The packages declare the same dependencies as

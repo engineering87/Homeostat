@@ -1,7 +1,10 @@
 name: Release
 
-# Publishes the packages to NuGet and creates a GitHub release when a version tag is pushed:
-#   git tag v1.0.0 && git push origin v1.0.0
+# Publishes every package to NuGet and the GitHub release when a version tag reaches main, either way:
+#   - from the command line: git tag v1.0.0 origin/main && git push origin v1.0.0
+#   - from GitHub: Releases > Draft a new release, a new tag v1.0.0 on main, Publish release (the workflow then adds the
+#     packages, the SBOM and the provenance to that release, and keeps its text)
+# The release notes are the CHANGELOG.md section of the version: without one, nothing is published.
 # Publishes with nuget.org trusted publishing: no stored API key. Requires a trusted publishing policy on nuget.org
 # (owner engineering87, repository Homeostat, workflow release.yml, environment nuget) and the secret NUGET_USER (the
 # nuget.org profile name of the policy owner). Optional: NUGET_SIGNING_CERTIFICATE
@@ -69,6 +72,25 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Release notes from the changelog
+        # The section "## [<version>] - <date>" of CHANGELOG.md, up to the next version, with its links made absolute
+        # (relative links do not resolve in a release). Checked before anything is built: a release without notes
+        # stops here, before any package is published.
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md \
+            | perl -pe 's{\]\((?!https?://|#|mailto:)([^)]+)\)}{](https://github.com/$ENV{GITHUB_REPOSITORY}/blob/$ENV{GITHUB_REF_NAME}/$1)}g' \
+            > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md has no section for $VERSION: add '## [$VERSION] - <date>' with the changes, then tag again."
+            exit 1
+          fi
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
 
       - name: Restore
         # Every package version is fixed in Directory.Packages.props (central package management, no ranges or
@@ -155,6 +177,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=""
-          if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" artifacts/* --title "Homeostat $VERSION" --generate-notes $prerelease
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # Created on GitHub (Draft a new release): the files are added to it, and the text written there is kept.
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+          else
+            prerelease=""
+            if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release create "$GITHUB_REF_NAME" artifacts/* --title "Homeostat $VERSION" --notes-file "$NOTES" $prerelease
+          fi
