@@ -104,8 +104,12 @@ public class ControlReviewTests
         store.Down = false;
         await RefreshAsync(host);
 
+        // As for the pause above: the periodic refresh may write the deferred change first, and then the refusal is
+        // reported off that refresh (it reads the store once more to name the later decision), after this call returns.
+        await PollyControlTests.WaitUntilAsync(() => logs.Warnings().Any(m => m.Contains("refused a change (switch:serve-cached)", StringComparison.Ordinal)));
         var warning = Assert.Single(logs.Warnings(), m => m.Contains("refused a change (switch:serve-cached)", StringComparison.Ordinal));
         Assert.Contains("by release-manager", warning);
+        await RefreshAsync(host);
         Assert.True(host.Switches.IsOn("serve-cached"));
     }
 

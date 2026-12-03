@@ -30,6 +30,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   an explicit lifecycle, pending, held back, written or refused, with pure transitions replacing three flags set from
   four places. Property tests (FsCheck) check it decides exactly as the flags did, and its invariants: once the store
   answered, a change is never written again; until then, it applies on top of every read. No change in behavior.
+- Internal: the shared control state is split into its view (and the order its changes are raised in), the changes
+  made on this instance until the store shows them, and the reads of the store, which stay in `SharedControl`. No
+  change in behavior, logs or public API.
 
 ### Fixed
 
@@ -60,6 +63,8 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
   for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
   reviewed and change nothing observable, but for two cluster edge cases.
+- A test of a deferred switch turn-off refused by the store no longer fails at random on a busy machine: it waits for
+  the warning, which is logged off the refresh that wrote the change, as its twin test for the pause already did.
 - The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
   fail on a busy machine.
 
