@@ -10,6 +10,13 @@ updates:
     commit-message:
       prefix: "build"
       include: "scope"
+    # Only the packages the projects reference, whose versions live in Directory.Packages.props. Without this, the NuGet
+    # updater turns transitive dependencies (Microsoft.Extensions.* through Aspire or gRPC) into direct references in the
+    # projects, some pinned to older versions with VersionOverride: the packages would then declare dependencies they do
+    # not use. Vulnerable transitive dependencies are still reported by NuGet audit on every restore and by Dependabot
+    # alerts.
+    allow:
+      - dependency-type: "direct"
     groups:
       # One pull request for the monthly .NET servicing release instead of one per package.
       microsoft-extensions:

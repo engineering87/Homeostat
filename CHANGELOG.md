@@ -69,7 +69,8 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 - Dependencies: `Microsoft.Extensions.*` and `Microsoft.EntityFrameworkCore.Relational` 10.0.15, `StackExchange.Redis`
   3.4.35; for the tests, `Microsoft.NET.Test.Sdk` 18.12.0 (which fixes a vulnerability of the test platform) and xUnit
   4.0.3; the CodeQL, Scorecard, SBOM and pull request title actions. The packages declare the same dependencies as
-  before, at the new versions.
+  before, at the new versions. Dependabot now updates only the packages the projects reference: it was adding
+  transitive dependencies as direct references, some pinned to older versions.
 - Security checks: the code that ships is built with every security rule of the .NET analyzers (the four false
   positives are suppressed where they occur, with their reason); pull requests run a dependency review that fails on a
   known vulnerability of moderate severity or higher, or on a license that is not permissive. A new page,
