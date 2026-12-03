@@ -1,6 +1,9 @@
+# Links resolve from this folder (site/): the pages of the documentation are in ../docs, and the API reference is
+# generated into api/ by the metadata step.
 - name: Documentation
-  href: docs/
+  href: ../docs/
 - name: API reference
   href: api/
+  topicHref: api/Homeostat.yml
 - name: GitHub
   href: https://github.com/engineering87/Homeostat
