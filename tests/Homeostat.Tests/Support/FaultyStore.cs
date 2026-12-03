@@ -88,7 +88,17 @@ internal sealed class FaultyStore : IHomeostatStore
 
     public ValueTask SetDocumentAsync(string key, string document, CancellationToken cancellationToken = default) { Check(); return _inner.SetDocumentAsync(key, document, cancellationToken); }
 
-    public ValueTask<ControlState> GetControlStateAsync(CancellationToken cancellationToken = default) { Check(); return _inner.GetControlStateAsync(cancellationToken); }
+    /// <summary>Changes what a read of the control state returns, as a store with odd records would (null: as stored).</summary>
+    public Func<ControlState, ControlState>? ReadControlState { get; set; }
+
+    public ValueTask<ControlState> GetControlStateAsync(CancellationToken cancellationToken = default)
+    {
+        Check();
+        return ReadControlState is { } read ? ReadAsync(read) : _inner.GetControlStateAsync(cancellationToken);
+
+        async ValueTask<ControlState> ReadAsync(Func<ControlState, ControlState> transform)
+            => transform(await _inner.GetControlStateAsync(cancellationToken).ConfigureAwait(false));
+    }
 
     public ValueTask<bool> TrySetPauseAsync(PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return _inner.TrySetPauseAsync(pause, decidedAt, cancellationToken); }
 

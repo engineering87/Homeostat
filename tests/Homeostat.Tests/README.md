@@ -60,7 +60,17 @@ Remove-Item Env:HOMEOSTAT_MUTATION_TESTING
 dotnet build -c Release   # back to the VSTest build before running dotnet test
 ```
 
-The HTML report is written under `StrykerOutput/`. Log calls and string literals are not mutated. Stryker's MTP runner
+The HTML report is written under `StrykerOutput/`. Log calls and string literals are not mutated.
+
+The shared control state (`SharedControl`, `PendingChanges`, `ControlView`, `ControlReads`) has a configuration of its
+own, with the tests that exercise it (longer, since they drive the store and its refreshes):
+`dotnet stryker --config-file stryker-config.shared-control.json`.
+
+Its score needs reading: about a third of its mutants end in a timeout, which Stryker counts as detected. Most are (a
+mutant that never releases the refresh, or never raises a change, blocks the tests), but some time out only because the
+machine is busy. At the last run, the eight that changed nothing a wait depends on were checked by hand, one mutation at
+a time against the same tests: five change nothing observable (an event handler nobody removes, the order of a list
+sorted right after), and the three others are now killed by `SharedControlReadTests`. Stryker's MTP runner
 is in preview: check a surprising result before acting on it. Some mutants cannot be killed because they change
 nothing observable (for example `a && b` into `a || b` where `b` is always false when `a` is): they stay in the report
 as survivors. At the last run, 169 of 183 mutants were killed (92%; all of those of `DeferredState`); of the 14 left,

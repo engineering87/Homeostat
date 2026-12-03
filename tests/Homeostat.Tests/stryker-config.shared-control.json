@@ -1,0 +1,21 @@
+{
+  "stryker-config": {
+    "project": "Homeostat.csproj",
+    "configuration": "Release",
+    "test-runner": "mtp",
+    "mutate": [
+      "**/Engine/SharedControl.cs",
+      "**/Engine/PendingChanges.cs",
+      "**/Engine/ControlView.cs",
+      "**/Engine/ControlReads.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName~Homeostat.Tests.SharedControlTests|FullyQualifiedName~Homeostat.Tests.ControlReviewTests|FullyQualifiedName~Homeostat.Tests.FailureIsolationTests|FullyQualifiedName~Homeostat.Tests.HealingGroupTests|FullyQualifiedName~Homeostat.Tests.HealingGroupReviewTests|FullyQualifiedName~Homeostat.Tests.DistributedTests|FullyQualifiedName~Homeostat.Tests.FinalReviewCoreTests|FullyQualifiedName~Homeostat.Tests.ReliabilityGapTests|FullyQualifiedName~Homeostat.Tests.DeferredStateTests|FullyQualifiedName~Homeostat.Tests.SharedControlReadTests",
+    "ignore-methods": [ "*Log*", "*.IsEnabled", "*.ConfigureAwait" ],
+    "ignore-mutations": [ "string" ],
+    "coverage-analysis": "perTest",
+    "concurrency": 4,
+    "additional-timeout": 10000,
+    "reporters": [ "progress", "html", "json" ],
+    "thresholds": { "high": 80, "low": 60, "break": 0 }
+  }
+}

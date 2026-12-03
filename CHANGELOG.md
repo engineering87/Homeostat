@@ -63,6 +63,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
   for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
   reviewed and change nothing observable, but for two cluster edge cases.
+- Mutation testing of the shared control state (`stryker-config.shared-control.json`), and tests of what an outage of
+  the store logs (one warning, then debug entries, then its end once) and of a store record with two pauses of one group
+  (the later decision counts), which mutants showed were not covered.
 - A test of a deferred switch turn-off refused by the store no longer fails at random on a busy machine: it waits for
   the warning, which is logged off the refresh that wrote the change, as its twin test for the pause already did.
 - The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
