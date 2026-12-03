@@ -297,6 +297,16 @@ public class ProbeTests
         Assert.Equal(Healing.HealingRunOutcome.Healed, run.Outcome);
     }
 
+    [Fact]
+    public void Latency_thresholds_are_durations_over_the_millisecond_value()
+    {
+        var options = new Probes.LatencyProbeOptions { DegradedLatency = TimeSpan.FromMilliseconds(250), UnhealthyLatency = TimeSpan.FromSeconds(2) };
+
+        Assert.Equal((250d, 2_000d), (options.DegradedAbove!.Value, options.UnhealthyAbove!.Value));
+        options.DegradedAbove = 100;
+        Assert.Equal(TimeSpan.FromMilliseconds(100), options.DegradedLatency);
+    }
+
     internal sealed class ScopedThing;
 
     internal sealed class FakeDbException(bool transient) : DbException("connection reset")

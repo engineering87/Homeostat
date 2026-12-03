@@ -83,4 +83,21 @@ public class ActionBudgetsTests
         Assert.Equal(2, await store.GetGroupBudgetUsedAsync("reports", now, TimeSpan.FromDays(1)));
         Assert.Equal(2, await store.GetBudgetUsedAsync(now, TimeSpan.FromDays(1)));
     }
+
+    [Fact]
+    public async Task A_compensating_action_runs_when_the_budget_is_exhausted()
+    {
+        var undone = 0;
+        await using var host = await HomeostatTestHost.StartAsync(h => h
+            .Configure(o => o.MaxActionsPerWindow = 1)
+            .AddCondition("feed-down", c => c
+                .ForSource("feed")
+                .Heal(p => p.With("switch-provider", _ => { }).UndoWith("switch-back", (_, _) => { Interlocked.Increment(ref undone); return Task.CompletedTask; })
+                    .UseVerifier<CachingTests.NeverHealed>())));
+
+        // The step used the only unit of the budget: its undo runs all the same.
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        Assert.True(Assert.Single((await host.WaitForRunAsync("feed-down")).Steps).UndoSucceeded);
+        Assert.Equal(1, undone);
+    }
 }

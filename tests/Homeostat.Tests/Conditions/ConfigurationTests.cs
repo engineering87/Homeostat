@@ -237,4 +237,40 @@ public class ConfigurationTests
             await Task.Delay(10, cts.Token);
         }
     }
+
+    [Theory]
+    [InlineData("Severity", "7", "expected one of")]
+    [InlineData("Severity", "Degraded,Unhealthy", "expected one of")]
+    [InlineData("Plan:Scope", "5", "expected one of")]
+    [InlineData("Plan:Steps:0:ApprovalTimeout", "5m", "needs \"RequireApproval\"")]
+    [InlineData("Plan:Steps:0:TurnOffWhenCleared", "false", "applies only to a 'switch:<name>' action")]
+    public async Task Configuration_refuses_values_that_would_be_ignored(string key, string value, string expected)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Conditions:feed-down:Source"] = "feed",
+            ["Conditions:feed-down:Plan:Steps:0:Action"] = "reload-configuration",
+            [$"Conditions:feed-down:{key}"] = value,
+        }).Build();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => HomeostatTestHost.StartAsync(h => h
+            .AddConditionsFromConfiguration(config.GetSection("Conditions"), failOnInvalid: true)));
+        Assert.Contains(expected, error.Message);
+    }
+
+    [Fact]
+    public async Task Configuration_refuses_both_composite_modes()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Conditions:a:Source"] = "a",
+            ["Conditions:b:Source"] = "b",
+            ["Conditions:both:AllActive:0"] = "a",
+            ["Conditions:both:AnyActive:0"] = "b",
+        }).Build();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => HomeostatTestHost.StartAsync(h => h
+            .AddConditionsFromConfiguration(config.GetSection("Conditions"), failOnInvalid: true)));
+        Assert.Contains("only one of AllActive, AnyActive", error.Message);
+    }
 }

@@ -4,7 +4,9 @@ using Homeostat.Polly;
 using Homeostat.Signals;
 using Homeostat.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Polly;
 using Polly.CircuitBreaker;
+using Polly.Registry;
 
 namespace Homeostat.Tests;
 
@@ -64,6 +66,68 @@ public class PollyAndTestingTests
         fault.Activate();
         using var failed = await client.GetAsync("http://dependency.test/");
         Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_circuit_breaker_source_reports_the_worst_state_of_its_pipelines_and_drops_disposed_ones()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHomeostat().AddCircuitBreakerSignals();
+        await using var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<CircuitBreakerRegistry>();
+
+        var control = new CircuitBreakerManualControl();
+        await using var pipelines = new ResiliencePipelineRegistry<string>();
+        foreach (var authority in new[] { "radar-a", "radar-b" })
+        {
+            pipelines.TryAddBuilder(authority, (pipeline, _) => pipeline.AddCircuitBreaker(new CircuitBreakerStrategyOptions
+            {
+                StateProvider = provider.TrackCircuitBreaker("radar-circuit"),
+                ManualControl = authority == "radar-a" ? control : null,
+            }));
+            _ = pipelines.GetPipeline(authority);
+        }
+
+        Assert.Equal([("radar-circuit", CircuitState.Closed)], registry.States().ToArray());
+        await control.IsolateAsync();
+        Assert.Equal([("radar-circuit", CircuitState.Isolated)], registry.States().ToArray());   // one of two is enough
+
+        await pipelines.DisposeAsync();
+        Assert.Empty(registry.States());
+        Assert.Equal(0, registry.Count("radar-circuit"));
+
+        // Pipelines rebuilt without being disposed cannot grow the list without bound.
+        for (var i = 0; i < CircuitBreakerRegistry.MaxProvidersPerSource + 10; i++)
+        {
+            provider.TrackCircuitBreaker("forecast-circuit");
+        }
+
+        Assert.Equal(CircuitBreakerRegistry.MaxProvidersPerSource, registry.Count("forecast-circuit"));
+    }
+
+    [Fact]
+    public async Task The_test_host_publishes_a_value_and_takes_its_services_as_configureServices()
+    {
+        await using var host = await HomeostatTestHost.StartAsync(
+            h => h.AddCondition("queue-long", c => c.ForSource("queue").WhenValueAbove(100)),
+            configureServices: services => services.AddSingleton(new Marker()));
+
+        Assert.NotNull(host.Services.GetService<Marker>());
+        Assert.True(host.Publish("queue", SignalSeverity.Healthy, value: 150));
+        await host.WaitForConditionAsync("queue-long", Conditions.ConditionStatus.Active);
+        Assert.Equal(150, host.Control.GetConditions().Single().LastSignal!.Value);
+    }
+
+    private sealed class Marker;
+
+    [Fact]
+    public async Task Disposing_the_test_host_twice_does_nothing_the_second_time()
+    {
+        var host = await HomeostatTestHost.StartAsync(h => h.AddCondition("feed-down", c => c.ForSource("feed").Heal(p => p.With("renew", _ => { }))));
+
+        await host.DisposeAsync();
+        await host.DisposeAsync();
     }
 
     private sealed class OkHandler : HttpMessageHandler

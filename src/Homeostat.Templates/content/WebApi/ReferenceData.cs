@@ -16,6 +16,9 @@ public sealed class ReferenceDataClient
 
     /// <summary>Recreates connections to the provider: often enough after a network blip.</summary>
     public void Renew() => _healthy = true;
+
+    /// <summary>Simulates an outage of the provider, to watch Homeostat react (see POST /simulate/outage).</summary>
+    public void SimulateOutage() => _healthy = false;
 }
 
 public sealed class ReferenceDataHealthCheck(ReferenceDataClient client) : IHealthCheck

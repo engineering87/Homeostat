@@ -307,4 +307,28 @@ public class AlertIngestionTests
         Assert.Equal(HttpStatusCode.Accepted, status);
         await healed.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
+
+    [Fact]
+    public async Task Alerts_posted_by_a_browser_form_are_refused()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddHomeostat();
+        await using var app = builder.Build();
+        app.MapHomeostatAlerts(allowAnonymous: true);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        const string Json = """{ "source": "db", "severity": "Unhealthy" }""";
+
+        using var form = await client.PostAsync("/homeostat/alerts/signals", new StringContent(Json, Encoding.UTF8, "text/plain"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, form.StatusCode);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/homeostat/alerts/signals")
+        {
+            Content = new StringContent(Json, Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+        using var crossSite = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, crossSite.StatusCode);
+    }
 }

@@ -1,3 +1,4 @@
+using Homeostat.Conditions;
 using Homeostat.Coordination;
 using Homeostat.Healing;
 using Homeostat.Persistence;
@@ -585,5 +586,27 @@ public class DistributedTests
     {
         public Task<VerificationOutcome> VerifyAsync(HealingContext context, TimeSpan timeout, CancellationToken cancellationToken)
             => Task.FromResult(VerificationOutcome.NotHealed);
+    }
+
+    [Fact]
+    public async Task The_cooldown_backoff_never_shortens_the_cooldown()
+    {
+        await using var host = await HomeostatTestHost.StartAsync(h => h.AddCondition("feed-down", c => c
+            .ForSource("feed")
+            .Heal(p => p.With("renew", _ => { }).Cooldown(TimeSpan.FromMinutes(10)).CooldownBackoff(2, TimeSpan.FromMinutes(1)))));
+        var runner = host.Services.GetRequiredService<Engine.HealingRunner>();
+        var plan = host.Services.GetRequiredService<ConditionSet>().Get("feed-down")!.Definition.Plan!;
+
+        Assert.Equal(TimeSpan.FromMinutes(10), runner.EffectiveCooldown(plan, new PlanState { ConsecutiveFailures = 3 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ConditionBuilder("x", new ServiceCollection()).Heal(p => p.Cooldown(TimeSpan.FromDays(60))));
+    }
+
+    [Fact]
+    public void A_maintenance_window_cannot_change_once_registered()
+    {
+        Guardrails.MaintenanceWindow? window = null;
+        new ServiceCollection().AddHomeostat(h => h.AddMaintenanceWindow("nightly", w => window = w.Daily(new TimeOnly(2, 0), TimeSpan.FromHours(1))));
+
+        Assert.Throws<InvalidOperationException>(() => window!.On(DayOfWeek.Monday));
     }
 }

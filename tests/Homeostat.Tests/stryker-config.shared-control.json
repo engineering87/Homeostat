@@ -9,7 +9,7 @@
       "**/Engine/ControlView.cs",
       "**/Engine/ControlReads.cs"
     ],
-    "test-case-filter": "FullyQualifiedName~Homeostat.Tests.SharedControlTests|FullyQualifiedName~Homeostat.Tests.ControlReviewTests|FullyQualifiedName~Homeostat.Tests.FailureIsolationTests|FullyQualifiedName~Homeostat.Tests.HealingGroupTests|FullyQualifiedName~Homeostat.Tests.HealingGroupReviewTests|FullyQualifiedName~Homeostat.Tests.DistributedTests|FullyQualifiedName~Homeostat.Tests.FinalReviewCoreTests|FullyQualifiedName~Homeostat.Tests.ReliabilityGapTests|FullyQualifiedName~Homeostat.Tests.DeferredStateTests|FullyQualifiedName~Homeostat.Tests.SharedControlReadTests",
+    "test-case-filter": "FullyQualifiedName~Homeostat.Tests.SharedControlTests|FullyQualifiedName~Homeostat.Tests.SharedControlStoreTests|FullyQualifiedName~Homeostat.Tests.FailureIsolationTests|FullyQualifiedName~Homeostat.Tests.HealingGroupTests|FullyQualifiedName~Homeostat.Tests.HealingGroupReviewTests|FullyQualifiedName~Homeostat.Tests.DistributedTests|FullyQualifiedName~Homeostat.Tests.RunHistoryTests|FullyQualifiedName~Homeostat.Tests.ReliabilityGapTests|FullyQualifiedName~Homeostat.Tests.DeferredStateTests|FullyQualifiedName~Homeostat.Tests.SharedControlReadTests",
     "ignore-methods": [ "*Log*", "*.IsEnabled", "*.ConfigureAwait" ],
     "ignore-mutations": [ "string" ],
     "coverage-analysis": "perTest",

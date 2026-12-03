@@ -12,10 +12,11 @@ The unit and scenario tests of every package, in one project. Each folder holds 
 | `Actions/` | Built-in actions |
 | `Notifications/` | Notifiers, incidents, Slack interactions, event sinks |
 | `Persistence/` | Stores and clusters (Redis tests need a Redis server: see `CONTRIBUTING.md`) |
-| `Integrations/` | The integration packages: ASP.NET Core, Azure, caching, data, EF Core, feature flags, gRPC, Kubernetes, messaging, Polly, the dashboard |
+| `Integrations/` | The integration packages: ASP.NET Core, Azure, caching, data, EF Core, feature flags, gRPC, the health check, Kubernetes, messaging, Polly, the dashboard |
 | `Tooling/` | Analyzers, AOT, CLI, documentation checks, public API listing, architecture examples |
-| `Regressions/` | One test per defect found by a review before 1.0, grouped by review. New tests go in the folder of their area instead |
 | `Support/` | Shared test helpers |
+
+A test for a defect (a regression test) goes in the folder and class of its subject, like any other test.
 
 ## Helpers
 
@@ -23,8 +24,8 @@ Prefer these to a new hand-written fake:
 
 | Helper | Use |
 |---|---|
-| `FaultyStore` | An in-memory store whose operations fail on demand, all calls or after the first n: `store.Fail(nameof(IHomeostatStore.UpdatePlanStateAsync), after: 1)`. Counts every call |
-| `ScriptedCoordinator` | A coordinator that can be down, refuse the lease, lose it or fail to release it |
+| `FaultyStore` | An in-memory store whose operations fail on demand, all calls or after the first n (`store.Fail(nameof(IHomeostatStore.UpdatePlanStateAsync), after: 1)`, `store.FailAll()`), or stop answering until a task completes (`store.Hang(nameof(IHomeostatStore.GetDocumentAsync), release.Task)`, `store.HangAll()`); `SupportsConditionHistory` and `SupportsDocuments` say what it keeps. Counts every call |
+| `ScriptedCoordinator` | A coordinator that can be down, refuse the lease, answer late, lose it or fail to release it |
 | `TestLogs` | Collects every log entry with its level, category and exception. Add `services.AddLogging(b => b.SetMinimumLevel(LogLevel.Debug))` to see debug entries |
 | `HomeostatTestHost.WaitForIdleAsync` | Waits for the runs and store writes started earlier, before arranging the next event |
 
@@ -75,8 +76,10 @@ is in preview: check a surprising result before acting on it. Some mutants canno
 nothing observable (for example `a && b` into `a || b` where `b` is always false when `a` is): they stay in the report
 as survivors. At the last run, 169 of 183 mutants were killed (92%; all of those of `DeferredState`); of the 14 left,
 all but two change nothing observable (the bounds of the cooldown backoff, a message only formatted when debug logging
-is on, a claim number that stays distinct, a check the global pause already made). The two that do concern clusters: a lease that arrives after Homeostat stopped waiting for it, and the
-time of a claim passed to the end of its hold.
+is on, a claim number that stays distinct, a check the global pause already made). The two that did concern clusters, and now have tests of their own
+(`ClusterLeaseKeeperTests.A_lease_that_arrives_after_the_wait_for_it_is_released_at_once` and
+`SwitchClaimsTests.The_hold_of_an_application_switch_leaves_alone_a_claim_made_since_without_it`), each checked by
+applying its mutation by hand.
 
 ## Writing tests that do not fail at random
 

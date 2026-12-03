@@ -1,8 +1,11 @@
+using System.Reflection;
 using Homeostat.Conditions;
 using Homeostat.Healing;
 using Homeostat.Signals;
 using Homeostat.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Homeostat.Tests;
 
@@ -123,6 +126,81 @@ public class EngineTests
 
         Assert.Empty(host.CompletedRuns);
         Assert.Equal(0, host.Services.GetRequiredService<Recorder>().Executions);
+    }
+
+    // ---------------------------------------------------------------- UseVerifier applies to the whole plan
+
+    [Fact]
+    public async Task UseVerifier_replaces_the_verifier_of_every_step_of_the_plan()
+    {
+        await using var host = await HomeostatTestHost.StartAsync(h => h
+            .AddCondition("feed-down", c => c.ForSource("feed")
+                .Heal(p => p.With("renew", _ => { }).Then("failover", _ => { }).UseVerifier<NeverHealed>())));
+
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        var run = await host.WaitForRunAsync("feed-down");
+
+        Assert.Equal(2, run.Steps.Count);
+        Assert.All(run.Steps, s => Assert.Equal(VerificationOutcome.NotHealed, s.Verification));
+    }
+
+    private sealed class NeverHealed : IHealingVerifier
+    {
+        public Task<VerificationOutcome> VerifyAsync(HealingContext context, TimeSpan timeout, CancellationToken cancellationToken)
+            => Task.FromResult(VerificationOutcome.NotHealed);
+    }
+
+    // ---------------------------------------------------------------- the default verifier
+
+    [Fact]
+    public void The_default_verifier_has_no_public_constructor_and_still_resolves_from_the_services()
+    {
+        Assert.Empty(typeof(ConditionClearedVerifier).GetConstructors(BindingFlags.Public | BindingFlags.Instance));
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHomeostat();
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+
+        // Users who decorate it resolve it as a dependency of their own verifier; transient, like before.
+        var first = scope.ServiceProvider.GetRequiredService<ConditionClearedVerifier>();
+        Assert.NotSame(first, scope.ServiceProvider.GetRequiredService<ConditionClearedVerifier>());
+    }
+
+    // ---------------------------------------------------------------- clock skew
+
+    [Fact]
+    public async Task A_signal_from_a_clock_ahead_is_processed_as_of_now_and_past_ones_are_kept()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.ClearProviders();
+        builder.Services.AddHomeostat(h => h.AddCondition("feed-down", c => c.ForSource("feed")));
+        using var host = builder.Build();
+        await host.StartAsync();
+        try
+        {
+            var publisher = host.Services.GetRequiredService<ISignalPublisher>();
+            var tracker = host.Services.GetRequiredService<ConditionSet>().Trackers.Single();
+
+            var before = DateTimeOffset.UtcNow;
+            publisher.TryPublish(new Signal("feed", SignalSeverity.Unhealthy, before.AddDays(1)));
+            await PollyControlTests.WaitUntilAsync(() => tracker.Snapshot().LastSignalAt is not null);
+            Assert.InRange(tracker.Snapshot().LastSignalAt!.Value, before, DateTimeOffset.UtcNow);
+            Assert.InRange(tracker.Snapshot().ActiveSince!.Value, before, DateTimeOffset.UtcNow);
+
+            // Within the tolerance, or in the past: unchanged.
+            var soon = DateTimeOffset.UtcNow.AddSeconds(20);
+            publisher.TryPublish(new Signal("feed", SignalSeverity.Unhealthy, soon));
+            await PollyControlTests.WaitUntilAsync(() => tracker.Snapshot().LastSignalAt == soon);
+            var past = DateTimeOffset.UtcNow.AddHours(-1);
+            publisher.TryPublish(new Signal("feed", SignalSeverity.Unhealthy, past));
+            await PollyControlTests.WaitUntilAsync(() => tracker.Snapshot().LastSignalAt == past);
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
     }
 
     internal sealed class Recorder

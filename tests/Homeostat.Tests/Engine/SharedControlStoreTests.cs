@@ -7,17 +7,16 @@ using Homeostat.Signals;
 using Homeostat.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using StackExchange.Redis;
 
 namespace Homeostat.Tests;
 
 /// <summary>
-/// The shared control state (pause, switches, approvals) and its stores after an independent review: refused safe
-/// changes are reported, unreadable records fail closed, waits on the store are bounded, and late writes are cleaned up.
+/// The shared control state (pause, switches, approvals) against a store that refuses a change, blocks, answers late or
+/// times out: refused safe changes are reported, waits on the store are bounded, late writes are cleaned up, and the
+/// decision that makes Homeostat do less stands.
 /// </summary>
-public class ControlReviewTests
+public class SharedControlStoreTests
 {
     private static readonly HomeostatTestHostOptions Still = new() { AutoAdvanceStep = null };
 
@@ -42,10 +41,23 @@ public class ControlReviewTests
             },
             Still);
 
+    private static Task<HomeostatTestHost> StartInstanceAsync(string instance, IHomeostatStore store, Action<HomeostatBuilder>? configure = null)
+        => HomeostatTestHost.StartAsync(
+            h =>
+            {
+                h.UseStore(_ => store).Configure(o =>
+                {
+                    o.InstanceId = instance;
+                    o.ControlRefreshInterval = TimeSpan.FromSeconds(5);
+                });
+                configure?.Invoke(h);
+            },
+            options: new HomeostatTestHostOptions { AutoAdvanceStep = null });
+
     private static Task RefreshAsync(HomeostatTestHost host)
         => host.Services.GetRequiredService<Engine.SharedControl>().TryRefreshAsync(CancellationToken.None);
 
-    // ------------------------------------------------------------------ C1: refused safe changes are reported
+    // ---------------------------------------------------------------- refused safe changes are reported
 
     [Fact]
     public async Task A_pause_refused_for_a_later_resume_is_logged_as_a_warning_naming_it()
@@ -113,61 +125,98 @@ public class ControlReviewTests
         Assert.True(host.Switches.IsOn("serve-cached"));
     }
 
-    // ------------------------------------------------------------------ C2, C3: unreadable pause records fail closed
+    // ---------------------------------------------------------------- an older resume does not hide a newer pause
 
     [Fact]
-    public async Task An_unreadable_Redis_pause_record_counts_as_a_pause()
+    public async Task A_pause_written_while_an_older_resume_returns_stays_shown()
     {
-        using var redis = RedisFixture.Connect();
-        var prefix = RedisFixture.Prefix();
-        var store = new RedisHomeostatStore(redis, Options.Create(new RedisStoreOptions { KeyPrefix = prefix }), Options.Create(new HomeostatOptions()));
+        var store = new HookStore();
+        await using var host = await StartInstanceAsync(store);
+        await host.Control.PauseAsync(by: "deploy");
+        host.Time.Advance(TimeSpan.FromSeconds(1));
 
-        await redis.GetDatabase().StringSetAsync($"{prefix}{{control}}:pause", "{ not json");
-        var pause = (await store.GetControlStateAsync()).Pause;
-        Assert.NotNull(pause);
-        Assert.Null(pause!.Until);
-        Assert.Contains("unreadable", pause.By!);
-
-        // A person resumes on purpose: the record is replaced.
-        Assert.True(await store.TrySetPauseAsync(null, DateTimeOffset.UtcNow));
-        Assert.Null((await store.GetControlStateAsync()).Pause);
-    }
-
-    [Fact]
-    public async Task An_unreadable_store_file_starts_the_store_paused()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"homeostat-{Guid.NewGuid():N}.json");
+        // The store applies the resume but answers late; meanwhile a pause decided later is written (and taken).
+        store.HoldResumeReply = true;
+        var resuming = host.Control.ResumeAsync().AsTask();
+        await PollyControlTests.WaitUntilAsync(() => store.ResumeApplied);
+        store.BlockReads = true;   // no read-back may fix the view: what matters is what the resume leaves shown
         try
         {
-            await File.WriteAllTextAsync(path, "{ \"pause\": ");
-            using (var store = new FileHomeostatStore(path))
-            {
-                var pause = (await store.GetControlStateAsync()).Pause;
-                Assert.NotNull(pause);
-                Assert.Null(pause!.Until);
-                Assert.Contains("store file unreadable", pause.By!);
-                Assert.True(File.Exists(path + ".corrupt"));
-            }
+            host.Time.Advance(TimeSpan.FromSeconds(1));
+            await host.Control.PauseAsync(by: "on-call");
+            store.ResumeReplies.Set();
+            await resuming;
 
-            // Written to the new file: it survives a restart, until a person resumes.
-            using (var reopened = new FileHomeostatStore(path))
-            {
-                Assert.NotNull((await reopened.GetControlStateAsync()).Pause);
-                Assert.True(await reopened.TrySetPauseAsync(null, DateTimeOffset.UtcNow));
-            }
-
-            using var resumed = new FileHomeostatStore(path);
-            Assert.Null((await resumed.GetControlStateAsync()).Pause);
+            Assert.True(host.Control.IsPaused);
         }
         finally
         {
-            File.Delete(path);
-            File.Delete(path + ".corrupt");
-            File.Delete(path + ".lock");
+            store.BlockReads = false;
+            store.Reads.Set();
+            store.ResumeReplies.Set();
         }
+
+        await RefreshAsync(host);
+        Assert.True(host.Control.IsPaused);
+        Assert.Equal("on-call", (await store.GetControlStateAsync()).Pause?.By);
     }
 
-    // ------------------------------------------------------------------ C4: the owner's renewal period
+    // ---------------------------------------------------------------- timed-out unsafe writes on a stale view
+
+    [Fact]
+    public async Task A_resume_that_times_out_pauses_again_even_when_this_instance_did_not_show_the_pause()
+    {
+        var store = new GateStore();
+        await using var host = await StartInstanceAsync("b", store);
+        await PollyControlTests.WaitUntilAsync(() => !host.Control.IsPaused);
+
+        // Paused on another instance: this one has not read it yet.
+        await store.Inner.TrySetPauseAsync(new PauseState { By = "deploy", At = host.Time.GetUtcNow() }, host.Time.GetUtcNow());
+        host.Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(host.Control.IsPaused);
+
+        // The resume reaches a slow store and the caller gives up (as at the write timeout).
+        store.HoldUnsafeWrites = true;
+        using var giveUp = new CancellationTokenSource();
+        var resuming = host.Control.ResumeAsync("on-call", giveUp.Token).AsTask();
+        await PollyControlTests.WaitUntilAsync(() => store.UnsafeWriteWaiting);
+        giveUp.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => resuming);
+
+        // The store then runs the late resume: the pause decided again after it stands, as the caller was told.
+        store.Release.Set();
+        await store.UnsafeWriteDone.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.NotNull((await store.GetControlStateAsync()).Pause);
+        Assert.True(host.Control.IsPaused);
+    }
+
+    [Fact]
+    public async Task A_turn_on_that_times_out_turns_the_switch_off_again_even_when_this_instance_showed_it_on()
+    {
+        var store = new GateStore();
+        await using var host = await StartInstanceAsync("b", store);
+        await host.Switches.TurnOnAsync("serve-cached", SwitchScope.Application, "on-call");
+        host.Time.Advance(TimeSpan.FromSeconds(1));
+
+        // Turned off on another instance: this one still shows it on.
+        await store.Inner.TrySetSwitchAsync("serve-cached", null, host.Time.GetUtcNow());
+        host.Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(host.Switches.IsOn("serve-cached"));
+
+        store.HoldUnsafeWrites = true;
+        using var giveUp = new CancellationTokenSource();
+        var turning = host.Switches.TurnOnAsync("serve-cached", SwitchScope.Application, "on-call", giveUp.Token).AsTask();
+        await PollyControlTests.WaitUntilAsync(() => store.UnsafeWriteWaiting);
+        giveUp.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => turning);
+
+        store.Release.Set();
+        await store.UnsafeWriteDone.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.DoesNotContain((await store.GetControlStateAsync()).Switches, s => s.Name == "serve-cached");
+        Assert.False(host.Switches.IsOn("serve-cached"));
+    }
+
+    // ---------------------------------------------------------------- the owner's renewal period
 
     [Fact]
     public async Task An_owner_that_renews_less_often_keeps_its_switch()
@@ -204,7 +253,7 @@ public class ControlReviewTests
         Assert.Equal(TimeSpan.FromSeconds(15), claim.RenewInterval);   // 3 refresh intervals
     }
 
-    // ------------------------------------------------------------------ C5: a refused claim with the switch off fails the step
+    // ---------------------------------------------------------------- a refused claim with the switch off fails the step
 
     [Fact]
     public async Task A_turn_on_step_whose_claim_is_refused_with_the_switch_off_fails()
@@ -227,7 +276,36 @@ public class ControlReviewTests
         Assert.True(host.Switches.IsOn("degrade"));
     }
 
-    // ------------------------------------------------------------------ C8, C9, C14: approvals
+    // ---------------------------------------------------------------- the owner's release and its own renewal
+
+    [Fact]
+    public async Task The_owners_release_is_not_refused_by_its_own_renewal()
+    {
+        var store = new HookStore();
+        await using var host = await StartInstanceAsync(store);
+        var switches = (HomeostatSwitches)host.Switches;
+        await switches.TurnOnForConditionAsync("serve-cached", "feed-down", CancellationToken.None);
+        await RefreshAsync(host);
+
+        // A renewal is due, and reaches the store late: it holds the switch writes, as a store applies them in order.
+        host.Time.Advance(TimeSpan.FromSeconds(15));
+        store.HoldRenewals = true;
+        var maintaining = Task.Run(() => switches.MaintainOwnershipAsync(CancellationToken.None));
+        await PollyControlTests.WaitUntilAsync(() => store.RenewalWaiting);
+
+        // The condition clears here meanwhile, at the very time of the renewal: the release applies on the instance at
+        // once (it does not wait for the renewal, S1), and is stamped after it, so the store does not refuse it (S3).
+        var releasing = Task.Run(() => switches.ReleaseOwnedAsync("serve-cached", "feed-down", CancellationToken.None));
+        await PollyControlTests.WaitUntilAsync(() => !host.Switches.IsOn("serve-cached"));
+        Assert.False(releasing.IsCompleted);   // its write is still behind the renewal
+        store.Renewals.Set();
+        await maintaining;
+        Assert.True(await releasing);
+
+        Assert.DoesNotContain((await store.GetControlStateAsync()).Switches, s => s.Name == "serve-cached");
+    }
+
+    // ---------------------------------------------------------------- approvals
 
     [Fact]
     public async Task Listing_pending_approvals_does_not_block_the_caller_when_the_store_blocks()
@@ -310,6 +388,30 @@ public class ControlReviewTests
     }
 
     [Fact]
+    public async Task An_approval_withdrawn_while_the_store_failed_cannot_be_answered_afterwards()
+    {
+        var store = new GateStore();
+        await using var host = await StartInstanceAsync("a", store, h => h
+            .Configure(o => o.DryRun = false)
+            .AddCondition("feed-down", c => c.ForSource("feed")
+                .Heal(p => p.With("switch-to-backup", (_, _) => Task.CompletedTask).RequireApproval(TimeSpan.FromHours(1)))));
+
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        var request = await host.WaitForApprovalAsync("feed-down");
+
+        // The condition clears while the store cannot record the withdrawal: it stays pending there.
+        store.FailAnswers = true;
+        var running = host.WaitForRunAsync("feed-down", TimeSpan.FromSeconds(20));
+        host.Publish("feed", SignalSeverity.Healthy);
+        await running;
+        store.FailAnswers = false;
+        Assert.Contains(await host.Approvals.GetPendingAsync(), r => r.Id == request.Id);
+
+        // Nobody waits for it any more: approving it would run nothing, so it is refused.
+        Assert.False(await host.Approvals.ApproveAsync(request.Id, "on-call"));
+    }
+
+    [Fact]
     public async Task The_memory_store_drops_requests_a_day_after_they_expired()
     {
         var store = new InMemoryHomeostatStore();
@@ -350,149 +452,7 @@ public class ControlReviewTests
         Assert.False(await db.HashExistsAsync($"{prefix}{{control}}:answers", "r1"));
     }
 
-    // ------------------------------------------------------------------ C10: an older resume does not hide a newer pause
-
-    [Fact]
-    public async Task A_pause_written_while_an_older_resume_returns_stays_shown()
-    {
-        var store = new HookStore();
-        await using var host = await StartInstanceAsync(store);
-        await host.Control.PauseAsync(by: "deploy");
-        host.Time.Advance(TimeSpan.FromSeconds(1));
-
-        // The store applies the resume but answers late; meanwhile a pause decided later is written (and taken).
-        store.HoldResumeReply = true;
-        var resuming = host.Control.ResumeAsync().AsTask();
-        await PollyControlTests.WaitUntilAsync(() => store.ResumeApplied);
-        store.BlockReads = true;   // no read-back may fix the view: what matters is what the resume leaves shown
-        try
-        {
-            host.Time.Advance(TimeSpan.FromSeconds(1));
-            await host.Control.PauseAsync(by: "on-call");
-            store.ResumeReplies.Set();
-            await resuming;
-
-            Assert.True(host.Control.IsPaused);
-        }
-        finally
-        {
-            store.BlockReads = false;
-            store.Reads.Set();
-            store.ResumeReplies.Set();
-        }
-
-        await RefreshAsync(host);
-        Assert.True(host.Control.IsPaused);
-        Assert.Equal("on-call", (await store.GetControlStateAsync()).Pause?.By);
-    }
-
-    // ------------------------------------------------------------------ C11: a failed Redis connection is cached
-
-    [Fact]
-    public async Task A_failed_Redis_connection_is_not_resolved_again_on_every_call()
-    {
-        var resolutions = 0;
-        IConnectionMultiplexer Resolve()
-        {
-            Interlocked.Increment(ref resolutions);
-            throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, CommandFlags.None, "unreachable");
-        }
-
-        var options = Options.Create(new RedisStoreOptions());
-        var store = new RedisHomeostatStore(Resolve, options, Options.Create(new HomeostatOptions()));
-        var coordinator = new RedisCoordinator(Resolve, options, NullLogger<RedisCoordinator>.Instance);
-
-        for (var i = 0; i < 3; i++)
-        {
-            await Assert.ThrowsAnyAsync<Exception>(async () => await store.GetControlStateAsync());
-            await Assert.ThrowsAnyAsync<Exception>(async () => await coordinator.TryAcquireAsync("plan:feed-down", TimeSpan.FromMinutes(1)));
-        }
-
-        Assert.Equal(2, Volatile.Read(ref resolutions));   // once for the store, once for the coordinator
-    }
-
-    // ------------------------------------------------------------------ C12: the owner's release and its own renewal
-
-    [Fact]
-    public async Task The_owners_release_is_not_refused_by_its_own_renewal()
-    {
-        var store = new HookStore();
-        await using var host = await StartInstanceAsync(store);
-        var switches = (HomeostatSwitches)host.Switches;
-        await switches.TurnOnForConditionAsync("serve-cached", "feed-down", CancellationToken.None);
-        await RefreshAsync(host);
-
-        // A renewal is due, and reaches the store late: it holds the switch writes, as a store applies them in order.
-        host.Time.Advance(TimeSpan.FromSeconds(15));
-        store.HoldRenewals = true;
-        var maintaining = Task.Run(() => switches.MaintainOwnershipAsync(CancellationToken.None));
-        await PollyControlTests.WaitUntilAsync(() => store.RenewalWaiting);
-
-        // The condition clears here meanwhile, at the very time of the renewal: the release applies on the instance at
-        // once (it does not wait for the renewal, S1), and is stamped after it, so the store does not refuse it (S3).
-        var releasing = Task.Run(() => switches.ReleaseOwnedAsync("serve-cached", "feed-down", CancellationToken.None));
-        await PollyControlTests.WaitUntilAsync(() => !host.Switches.IsOn("serve-cached"));
-        Assert.False(releasing.IsCompleted);   // its write is still behind the renewal
-        store.Renewals.Set();
-        await maintaining;
-        Assert.True(await releasing);
-
-        Assert.DoesNotContain((await store.GetControlStateAsync()).Switches, s => s.Name == "serve-cached");
-    }
-
-    // ------------------------------------------------------------------ C16: a lease whose acquisition timed out
-
-    [Fact]
-    public async Task A_lease_whose_acquisition_timed_out_after_Redis_applied_it_is_released()
-    {
-        using var redis = RedisFixture.Connect();
-        var prefix = RedisFixture.Prefix();
-
-        // Redis applies SET NX, but the reply is lost (a client-side timeout).
-        var connection = LostReplies.Wrap(redis);
-        var coordinator = new RedisCoordinator(connection, Options.Create(new RedisStoreOptions { KeyPrefix = prefix }), NullLogger<RedisCoordinator>.Instance);
-        await Assert.ThrowsAsync<TimeoutException>(async () => await coordinator.TryAcquireAsync("plan:feed-down", TimeSpan.FromMinutes(1)));
-
-        // Released with the acquisition's token: nobody holds the lease, so the plan can run.
-        Assert.False(await redis.GetDatabase().KeyExistsAsync($"{prefix}lease:plan:feed-down"));
-        await using var lease = await coordinator.TryAcquireAsync("plan:feed-down", TimeSpan.FromMinutes(1));
-        Assert.NotNull(lease);
-    }
-
-    /// <summary>A connection whose first <c>SET</c> reaches Redis but whose reply never arrives.</summary>
-    public class LostReplies : System.Reflection.DispatchProxy
-    {
-        private object _target = null!;
-        private int[] _lost = [0];   // shared by the connection and its databases
-
-        public static IConnectionMultiplexer Wrap(IConnectionMultiplexer connection)
-        {
-            var proxy = Create<IConnectionMultiplexer, LostReplies>();
-            ((LostReplies)(object)proxy)._target = connection;
-            return proxy;
-        }
-
-        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
-        {
-            var result = targetMethod!.Invoke(_target, args);
-            if (result is IDatabase database)
-            {
-                var proxy = Create<IDatabase, LostReplies>();
-                ((LostReplies)(object)proxy)._target = database;
-                ((LostReplies)(object)proxy)._lost = _lost;
-                return proxy;
-            }
-
-            if (targetMethod.Name == nameof(IDatabase.StringSetAsync) && result is Task<bool> set && Interlocked.Exchange(ref _lost[0], 1) == 0)
-            {
-                return set.ContinueWith<bool>(_ => throw new TimeoutException("reply lost"), TaskScheduler.Default);
-            }
-
-            return result;
-        }
-    }
-
-    // ------------------------------------------------------------------ helpers
+    // ---------------------------------------------------------------- helpers
 
     private static PendingApproval Request(HomeostatTestHost host, string id)
     {

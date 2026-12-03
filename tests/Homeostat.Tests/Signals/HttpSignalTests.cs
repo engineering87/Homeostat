@@ -101,4 +101,20 @@ public class HttpSignalTests
         Assert.Equal(SignalSeverity.Unhealthy, signal.Severity);
         Assert.Equal("10", signal.Tags!["failures"]);
     }
+
+    [Theory]
+    [InlineData("application/grpc", "14", true)]
+    [InlineData("application/grpc+proto", "4", true)]
+    [InlineData("application/grpc", "0", false)]
+    [InlineData("application/grpc", "5", false)]
+    [InlineData("application/json", "14", false)]
+    public void Grpc_failures_hidden_behind_http_200_are_counted(string contentType, string status, bool failure)
+    {
+        using var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+        response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        response.Headers.TryAddWithoutValidation("grpc-status", status);
+
+        Assert.Equal(failure, Homeostat.Http.HttpClientSignalOptions.IsGrpcFailure(response));
+        Assert.Equal(failure, new Homeostat.Http.HttpClientSignalOptions().IsFailure(response));
+    }
 }

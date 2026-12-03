@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Homeostat.Conditions;
 using Homeostat.Consumers;
 using Homeostat.Healing;
 using Homeostat.Persistence;
@@ -42,12 +43,12 @@ public class FailureIsolationTests
     [Fact]
     public async Task With_the_store_down_turning_off_and_pausing_take_effect_at_once_and_are_written_when_it_recovers()
     {
-        var store = new OutageStore();
+        var store = new FaultyStore();
         await using var host = await StartInstanceAsync("a", store);
         await host.Switches.TurnOnAsync("serve-cached", SwitchScope.Application, "on-call");
         Assert.True(host.Switches.IsOn("serve-cached"));
 
-        store.Down = true;
+        store.FailAll(() => new IOException("store down"));
 
         // Changes that make Homeostat do less never fail and apply here at once.
         await host.Switches.TurnOffAsync("serve-cached", "on-call");
@@ -64,7 +65,7 @@ public class FailureIsolationTests
         Assert.False(host.Switches.IsOn("serve-cached"));
         Assert.True(host.Control.IsPaused);
 
-        store.Down = false;
+        store.Heal();
         await RefreshAsync(host);
         var written = await store.GetControlStateAsync();
         Assert.NotNull(written.Pause);
@@ -76,7 +77,7 @@ public class FailureIsolationTests
     [Fact]
     public async Task A_release_deferred_during_an_outage_survives_the_failed_refreshes()
     {
-        var store = new OutageStore();
+        var store = new FaultyStore();
         await using var host = await StartInstanceAsync("a", store, h => h
             .Configure(o => o.DryRun = false)
             .AddCondition("feed-down", c => c.ForSource("feed")
@@ -87,13 +88,13 @@ public class FailureIsolationTests
         Assert.True(host.Switches.IsOn("serve-cached"));
 
         // The store goes down, then the condition clears: the release applies here and waits to be written.
-        store.Down = true;
+        store.FailAll(() => new IOException("store down"));
         host.Publish("feed", SignalSeverity.Healthy);
         await PollyControlTests.WaitUntilAsync(() => !host.Switches.IsOn("serve-cached"));
         await RefreshAsync(host);
         await RefreshAsync(host);
 
-        store.Down = false;
+        store.Heal();
         await RefreshAsync(host);
         Assert.False(host.Switches.IsOn("serve-cached"));
         Assert.DoesNotContain((await store.GetControlStateAsync()).Switches, s => s.Name == "serve-cached");
@@ -177,7 +178,7 @@ public class FailureIsolationTests
     [Fact]
     public async Task A_refused_claim_does_not_drop_a_pending_switch_off()
     {
-        var store = new OutageStore();
+        var store = new FaultyStore();
 
         // A still clock: the periodic refresh does not run behind the test's back (it would write the pending off before
         // the claim, which the claim, decided later, would then rightly override).
@@ -191,13 +192,13 @@ public class FailureIsolationTests
         host.Time.Advance(TimeSpan.FromSeconds(1));
 
         // The person turns it off while the store is down: applied here, waiting to be written.
-        store.Down = true;
+        store.FailAll(() => new IOException("store down"));
         await host.Switches.TurnOffAsync("serve-cached", "on-call");
         Assert.False(host.Switches.IsOn("serve-cached"));
 
         // The store answers again, but before the next refresh a condition tries to claim the switch, which the store
         // still shows as the person's: refused. The pending off must stand.
-        store.Down = false;
+        store.Heal();
         await ((HomeostatSwitches)host.Switches).TurnOnForConditionAsync("serve-cached", "feed-down", CancellationToken.None);
         await RefreshAsync(host);
 
@@ -263,6 +264,49 @@ public class FailureIsolationTests
         host.Time.Advance(TimeSpan.FromMinutes(11));
         await PollyControlTests.WaitUntilAsync(() => !host.Switches.IsOn("shed-maps"));
         Assert.False(host.Switches.IsOn("shed-maps"));
+    }
+
+    [Fact]
+    public async Task HoldAtMost_is_enforced_by_another_instance_when_the_owner_is_gone_and_the_condition_stays_active()
+    {
+        var store = new InMemoryHomeostatStore();
+        await using var b = await StartInstanceAsync("b", store, h => h
+            .Configure(o => o.DryRun = true)
+            .AddCondition("feed-down", c => c.ForSource("feed")
+                .Heal(p => p.TurnOnSwitch("serve-cached").HoldAtMost(TimeSpan.FromMinutes(10)).OncePerCluster())),
+            options: new HomeostatTestHostOptions { AutoAdvanceStep = null });
+
+        // Instance a claimed the switch for the condition, then crashed: its HoldAtMost timer is gone with it.
+        var claimedAt = b.Time.GetUtcNow();
+        Assert.True(await store.TryClaimSwitchAsync(new SwitchState
+        {
+            Name = "serve-cached", Condition = "feed-down", Instance = "a", At = claimedAt, RenewedAt = claimedAt,
+            RenewInterval = TimeSpan.FromSeconds(15),
+        }));
+        b.Publish("feed", SignalSeverity.Unhealthy);
+        await b.WaitForConditionAsync("feed-down", ConditionStatus.Active);
+
+        var sweeps = (HomeostatSwitches)b.Switches;
+
+        // Gone, but within its limit, with the condition active here: it stays on.
+        b.Time.Advance(TimeSpan.FromMinutes(2));
+        await RefreshAsync(b);
+        await sweeps.MaintainOwnershipAsync(CancellationToken.None);
+        Assert.Contains((await store.GetControlStateAsync()).Switches, s => s.Name == "serve-cached");
+
+        // Past its limit: turned off although the condition is still active.
+        b.Time.Advance(TimeSpan.FromMinutes(9));
+        b.Publish("feed", SignalSeverity.Unhealthy);
+        Assert.Equal(ConditionStatus.Active, b.Control.GetConditions().Single(c => c.Name == "feed-down").Status);
+        for (var i = 0; i < 200 && (await store.GetControlStateAsync()).Switches.Any(s => s.Name == "serve-cached"); i++)
+        {
+            await RefreshAsync(b);
+            await sweeps.MaintainOwnershipAsync(CancellationToken.None);
+            await Task.Delay(10);
+        }
+
+        Assert.DoesNotContain((await store.GetControlStateAsync()).Switches, s => s.Name == "serve-cached");
+        Assert.False(b.Switches.IsOn("serve-cached"));
     }
 
     [Fact]
@@ -519,55 +563,5 @@ public class FailureIsolationTests
         public ValueTask<bool> TryResolveApprovalAsync(string id, ApprovalStatus status, string? resolvedBy, CancellationToken cancellationToken = default) { Block(); return _inner.TryResolveApprovalAsync(id, status, resolvedBy, cancellationToken); }
 
         public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) { Block(); return _inner.RemoveApprovalAsync(id, cancellationToken); }
-    }
-
-    /// <summary>An in-memory store whose control state can become unreachable, as during a network outage.</summary>
-    private sealed class OutageStore : IHomeostatStore
-    {
-        public ValueTask<bool> TryConsumeGroupBudgetAsync(string group, DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return _inner.TryConsumeGroupBudgetAsync(group, now, limit, window, cancellationToken); }
-
-        public ValueTask<int> GetGroupBudgetUsedAsync(string group, DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return _inner.GetGroupBudgetUsedAsync(group, now, window, cancellationToken); }
-
-        public ValueTask<bool> TrySetGroupPauseAsync(string group, PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return _inner.TrySetGroupPauseAsync(group, pause, decidedAt, cancellationToken); }
-
-        private readonly InMemoryHomeostatStore _inner = new();
-
-        public volatile bool Down;
-
-        private void Check()
-        {
-            if (Down)
-            {
-                throw new IOException("store down");
-            }
-        }
-
-        public ValueTask<PlanState> GetPlanStateAsync(string key, CancellationToken cancellationToken = default) { Check(); return _inner.GetPlanStateAsync(key, cancellationToken); }
-
-        public ValueTask<PlanState> UpdatePlanStateAsync(string key, PlanStateUpdate update, CancellationToken cancellationToken = default) { Check(); return _inner.UpdatePlanStateAsync(key, update, cancellationToken); }
-
-        public ValueTask<bool> TryConsumeBudgetAsync(DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return _inner.TryConsumeBudgetAsync(now, limit, window, cancellationToken); }
-
-        public ValueTask<int> GetBudgetUsedAsync(DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return _inner.GetBudgetUsedAsync(now, window, cancellationToken); }
-
-        public ValueTask AppendRunAsync(HealingRunRecord run, int maxRuns, CancellationToken cancellationToken = default) { Check(); return _inner.AppendRunAsync(run, maxRuns, cancellationToken); }
-
-        public ValueTask<IReadOnlyList<HealingRunRecord>> GetRecentRunsAsync(int maxRuns, CancellationToken cancellationToken = default) { Check(); return _inner.GetRecentRunsAsync(maxRuns, cancellationToken); }
-
-        public ValueTask<ControlState> GetControlStateAsync(CancellationToken cancellationToken = default) { Check(); return _inner.GetControlStateAsync(cancellationToken); }
-
-        public ValueTask<bool> TrySetPauseAsync(PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return _inner.TrySetPauseAsync(pause, decidedAt, cancellationToken); }
-
-        public ValueTask<bool> TrySetSwitchAsync(string name, SwitchState? state, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return _inner.TrySetSwitchAsync(name, state, decidedAt, cancellationToken); }
-
-        public ValueTask<bool> TryClaimSwitchAsync(SwitchState state, CancellationToken cancellationToken = default) { Check(); return _inner.TryClaimSwitchAsync(state, cancellationToken); }
-
-        public ValueTask<bool> TryReleaseSwitchAsync(string name, string condition, string? instance, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return _inner.TryReleaseSwitchAsync(name, condition, instance, decidedAt, cancellationToken); }
-
-        public ValueTask AddApprovalAsync(ApprovalRecord approval, CancellationToken cancellationToken = default) { Check(); return _inner.AddApprovalAsync(approval, cancellationToken); }
-
-        public ValueTask<bool> TryResolveApprovalAsync(string id, ApprovalStatus status, string? resolvedBy, CancellationToken cancellationToken = default) { Check(); return _inner.TryResolveApprovalAsync(id, status, resolvedBy, cancellationToken); }
-
-        public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) { Check(); return _inner.RemoveApprovalAsync(id, cancellationToken); }
     }
 }

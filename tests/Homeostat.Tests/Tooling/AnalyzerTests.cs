@@ -193,4 +193,63 @@ public class AnalyzerTests
 
         Assert.Empty(diagnostics);
     }
+
+    [Fact]
+    public async Task A_condition_configured_by_an_extension_method_on_the_builder_is_not_reported()
+    {
+        var diagnostics = await AnalyzeAsync("""
+            public static class Setup
+            {
+                public static void Configure(IServiceCollection services) => services.AddHomeostat(h => h
+                    .AddCondition("feed-down", c => c.Feed().SustainedFor(TimeSpan.FromSeconds(30)))
+                    .AddCondition("anything", c => c.SustainedFor(TimeSpan.FromSeconds(30))));
+            }
+
+            public static class ConditionExtensions
+            {
+                public static Homeostat.Conditions.ConditionBuilder Feed(this Homeostat.Conditions.ConditionBuilder c) => c.ForSource("feed");
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("HOMEO002", diagnostic.Id);
+        Assert.Contains("'anything'", diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task Methods_and_lambdas_that_return_a_task_are_reported_alike()
+    {
+        var diagnostics = await AnalyzeAsync("""
+            public sealed class FeedClient { public Task RenewAsync() => Task.CompletedTask; }
+
+            public sealed class ArrowAction(FeedClient client) : IHealingAction
+            {
+                public Task ExecuteAsync(HealingContext context, CancellationToken cancellationToken) => client.RenewAsync();
+            }
+
+            public sealed class CompletedAction : IHealingAction
+            {
+                public Task ExecuteAsync(HealingContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+            }
+
+            public sealed class FromResultAction : IHealingAction
+            {
+                public Task ExecuteAsync(HealingContext context, CancellationToken cancellationToken) => Task.FromResult(0);
+            }
+
+            public static class Setup
+            {
+                public static void Configure(IServiceCollection services, FeedClient client) => services.AddHomeostat(h => h
+                    .AddCondition("feed-down", c => c.ForSource("feed").Heal(p => p
+                        .With("renew", (context, ct) => client.RenewAsync())
+                        .Then("done", (context, ct) => Task.CompletedTask)
+                        .Then("from-result", (context, ct) => Task.FromResult(true)))));
+            }
+            """);
+
+        // The arrow-bodied method (its token is named cancellationToken) and the "renew" lambda (ct); not the completed tasks.
+        Assert.Equal(["HOMEO003", "HOMEO003"], [.. diagnostics.Select(d => d.Id)]);
+        Assert.Single(diagnostics, d => d.GetMessage().Contains("'cancellationToken'", StringComparison.Ordinal));
+        Assert.Single(diagnostics, d => d.GetMessage().Contains("'ct'", StringComparison.Ordinal));
+    }
 }

@@ -1,6 +1,9 @@
+using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Homeostat.Probes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Homeostat.Tests;
 
@@ -92,6 +95,17 @@ public class PublicApiTests
     }
 
     private static string RepositoryRoot() => Repository.Root;
+
+    [Fact]
+    public void Members_meant_for_integration_packages_are_hidden_from_IntelliSense()
+    {
+        static EditorBrowsableState? State(MemberInfo member) => member.GetCustomAttribute<EditorBrowsableAttribute>()?.State;
+
+        Assert.Equal(EditorBrowsableState.Never, State(typeof(ProbeOptions).GetMethod(nameof(ProbeOptions.CopyTo))!));
+        var overloads = typeof(HomeostatCallSignalExtensions).GetMethods().Where(m => m.Name == nameof(HomeostatCallSignalExtensions.AddCallSignals)).ToArray();
+        Assert.Equal(EditorBrowsableState.Never, State(overloads.Single(m => m.GetParameters()[0].ParameterType == typeof(IServiceCollection))));
+        Assert.Null(State(overloads.Single(m => m.GetParameters()[0].ParameterType == typeof(HomeostatBuilder))));
+    }
 }
 
 /// <summary>A stable, readable listing of the public and protected surface of an assembly.</summary>

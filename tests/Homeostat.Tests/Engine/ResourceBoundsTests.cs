@@ -1,9 +1,11 @@
+using System.Reflection;
 using Homeostat.AspNetCore;
 using Homeostat.Conditions;
 using Homeostat.Http;
 using Homeostat.Metrics;
 using Homeostat.Signals;
 using Homeostat.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Homeostat.Tests;
@@ -19,6 +21,8 @@ namespace Homeostat.Tests;
 [Collection(nameof(MemoryMeasurements))]
 public class ResourceBoundsTests
 {
+    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     [Fact]
     public void A_window_keeps_a_bounded_number_of_points_whatever_the_signal_rate()
     {
@@ -157,5 +161,55 @@ public class ResourceBoundsTests
     private sealed class NullPublisher : ISignalPublisher
     {
         public bool TryPublish(Signal signal) => true;
+    }
+
+    // ---------------------------------------------------------------- memory bounds
+
+    [Fact]
+    public void Occurrences_keep_only_as_many_matches_as_the_count()
+    {
+        var builder = new ConditionBuilder("errors", new ServiceCollection());
+        builder.ForSource("feed").Occurrences(3, TimeSpan.FromHours(1));
+        var tracker = new ConditionTracker(builder.Build());
+
+        for (var i = 0; i < 10_000; i++)
+        {
+            tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, T0.AddMilliseconds(i)));
+        }
+
+        Assert.Equal(ConditionStatus.Active, tracker.Snapshot().Status);
+        var matches = MatchesOf(tracker.Definition);
+        Assert.InRange(matches.Count, 0, 3);
+
+        // Same results as before: still active within the window, over once the matches leave it.
+        Assert.Equal(ConditionTransition.None, tracker.Observe(new Signal("feed", SignalSeverity.Healthy, T0.AddMinutes(30))));
+        Assert.Equal(ConditionStatus.Active, tracker.Snapshot().Status);
+        Assert.Equal(ConditionTransition.Cleared, tracker.Observe(new Signal("feed", SignalSeverity.Healthy, T0.AddHours(2))));
+    }
+
+    private static Queue<DateTimeOffset> MatchesOf(ConditionDefinition definition)
+    {
+        var target = definition.Record!.Target!;
+        var field = target.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Single(f => f.FieldType == typeof(Queue<DateTimeOffset>));
+        return (Queue<DateTimeOffset>)field.GetValue(target)!;
+    }
+
+    [Fact]
+    public void A_window_stays_bounded_when_a_lagging_source_interleaves_past_timestamps()
+    {
+        var window = TimeSpan.FromMinutes(30);
+        var series = new SignalSeries(window);
+        var start = DateTimeOffset.Parse("2020-03-01T10:00:00Z");
+        for (var i = 0; i < 40_000; i++)
+        {
+            var at = start.AddMilliseconds(10 * i);
+            series.Add(new Signal("latency", SignalSeverity.Healthy, at) { Value = 1 });
+            series.Add(new Signal("latency", SignalSeverity.Healthy, at.AddSeconds(-5)) { Value = 2 });   // a source 5 s behind
+        }
+
+        Assert.True(series.Count <= SignalSeries.HardLimit, $"{series.Count} points kept");
+        Assert.True(series.Count <= SignalSeries.MaxPoints * 1.07, $"{series.Count} points kept");
+        Assert.Equal(2, series.Latest);
     }
 }

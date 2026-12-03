@@ -1,4 +1,8 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Homeostat.Guardrails;
 using Homeostat.Persistence;
+using Homeostat.Testing;
 
 namespace Homeostat.Tests;
 
@@ -19,5 +23,23 @@ public class ActionBudgetTests
         // The first action leaves the window at minute 10.
         Assert.True(await store.TryConsumeBudgetAsync(t0.AddMinutes(10), 2, window));
         Assert.False(await store.TryConsumeBudgetAsync(t0.AddMinutes(10.5), 2, window));
+    }
+
+    [Fact]
+    public async Task The_budget_status_is_a_nominal_record_with_required_properties()
+    {
+        Assert.DoesNotContain(typeof(ActionBudgetStatus).GetConstructors(), c => c.GetParameters().Length > 0);
+        Assert.Null(typeof(ActionBudgetStatus).GetMethod("Deconstruct"));
+        foreach (var name in new[] { nameof(ActionBudgetStatus.Used), nameof(ActionBudgetStatus.Limit), nameof(ActionBudgetStatus.Window) })
+        {
+            Assert.NotNull(typeof(ActionBudgetStatus).GetProperty(name)!.GetCustomAttribute<RequiredMemberAttribute>());
+        }
+
+        await using var host = await HomeostatTestHost.StartAsync(h => h.Configure(o => o.MaxActionsPerWindow = 7));
+        var budget = await host.Control.GetBudgetAsync();
+        Assert.Equal(7, budget.Limit);
+        Assert.Equal(7, budget.Remaining);
+        Assert.False(budget.IsExhausted);
+        Assert.Equal(2, new ActionBudgetStatus { Used = 5, Limit = 7, Window = TimeSpan.FromMinutes(1) }.Remaining);
     }
 }

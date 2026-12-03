@@ -168,6 +168,129 @@ public class AzureTests
         })));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Front_Door_origin_is_enabled_again_when_the_step_fails_after_disabling_it(bool patchFails)
+    {
+        // Either the disable itself fails (ARM may have applied it before the 503) or the re-read of the group is
+        // throttled: the step throws, so no undo will run, and the origin must not stay out of rotation.
+        var arm = new ScriptedArm(patchFails);
+
+        await using var host = await HomeostatTestHost.StartAsync(
+            h => h
+                .UseAzure(o => o.AccessToken = (_, _) => ValueTask.FromResult("arm-token"))
+                .AddCondition("api-down", c => c.ForSource("api").Heal(p => p
+                    .DisableFrontDoorOrigin(Origin, requireApproval: false)
+                    .UseVerifier<CachingTests.NeverHealed>())),
+            s => s.AddHttpClient("Homeostat.Azure").ConfigurePrimaryHttpMessageHandler(() => arm));
+
+        host.Publish("api", SignalSeverity.Unhealthy);
+        var run = await host.WaitForRunAsync("api-down");
+
+        var step = Assert.Single(run.Steps);
+        Assert.False(step.Succeeded);
+        Assert.Contains(patchFails ? "503" : "429", step.Error!.Message);   // the original error is passed on
+        var patches = arm.Calls.Where(c => c.Method == "PATCH").Select(c => c.State).ToList();
+        Assert.Equal(["Disabled", "Enabled"], patches);
+    }
+
+    private sealed class ScriptedArm(bool patchFails) : HttpMessageHandler
+    {
+        private readonly List<(string Method, string? State)> _calls = [];
+        private int _groupReads;
+        private int _patches;
+
+        public IReadOnlyList<(string Method, string? State)> Calls
+        {
+            get
+            {
+                lock (_calls)
+                {
+                    return _calls.ToArray();
+                }
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string? state = null;
+            if (request.Content is not null)
+            {
+                using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken));
+                state = body.RootElement.GetProperty("properties").GetProperty("enabledState").GetString();
+            }
+
+            lock (_calls)
+            {
+                _calls.Add((request.Method.Method, state));
+            }
+
+            var uri = request.RequestUri!.AbsoluteUri;
+            if (request.Method == HttpMethod.Patch)
+            {
+                return Interlocked.Increment(ref _patches) == 1 && patchFails
+                    ? Answer(HttpStatusCode.ServiceUnavailable, """{"error":{"code":"ServiceUnavailable","message":"Try again later."}}""")
+                    : Answer(HttpStatusCode.OK, "{}");
+            }
+
+            if (!uri.Contains("/origins?", StringComparison.Ordinal))
+            {
+                return Answer(HttpStatusCode.OK, $$$"""{"id":"{{{Origin}}}","properties":{"enabledState":"Enabled"}}""");
+            }
+
+            return Interlocked.Increment(ref _groupReads) == 1
+                ? Answer(HttpStatusCode.OK, $$$"""{"value":[{"id":"{{{Origin}}}","properties":{"enabledState":"Enabled"}},{"id":"{{{OtherOrigin}}}","properties":{"enabledState":"Enabled"}}]}""")
+                : Answer(HttpStatusCode.TooManyRequests, """{"error":{"code":"TooManyRequests","message":"Rate limit exceeded."}}""");
+        }
+
+        private static HttpResponseMessage Answer(HttpStatusCode status, string content) => new(status) { Content = new StringContent(content) };
+    }
+
+    [Fact]
+    public async Task A_Front_Door_origin_is_enabled_again_when_the_other_origins_were_disabled_meanwhile()
+    {
+        // The group lists the other origin as enabled before the change, and as disabled after it (another plan
+        // disabled it between the check and the change).
+        var groupReads = 0;
+        var arm = new AzureTests.FakeArm
+        {
+            Respond = (method, uri) =>
+            {
+                if (method != "GET")
+                {
+                    return string.Empty;
+                }
+
+                if (!uri.Contains("/origins?", StringComparison.Ordinal))
+                {
+                    return $$$"""{"id":"{{{Origin}}}","properties":{"enabledState":"Enabled"}}""";
+                }
+
+                var other = Interlocked.Increment(ref groupReads) == 1 ? "Enabled" : "Disabled";
+                return $$$"""{"value":[{"id":"{{{Origin}}}","properties":{"enabledState":"Disabled"}},{"id":"{{{OtherOrigin}}}","properties":{"enabledState":"{{{other}}}"}}]}""";
+            },
+        };
+
+        await using var host = await HomeostatTestHost.StartAsync(
+            h => h
+                .UseAzure(o => o.AccessToken = (_, _) => ValueTask.FromResult("arm-token"))
+                .AddCondition("api-down", c => c.ForSource("api").Heal(p => p
+                    .DisableFrontDoorOrigin(Origin, requireApproval: false)
+                    .UseVerifier<CachingTests.NeverHealed>())),
+            s => s.AddHttpClient("Homeostat.Azure").ConfigurePrimaryHttpMessageHandler(() => arm));
+
+        host.Publish("api", SignalSeverity.Unhealthy);
+        var run = await host.WaitForRunAsync("api-down");
+
+        var step = Assert.Single(run.Steps);
+        Assert.False(step.Succeeded);
+        Assert.Contains("was enabled again", step.Error!.Message);
+        var patches = arm.Calls.Where(c => c.Method == "PATCH").ToList();
+        Assert.Equal(["Disabled", "Enabled"], patches.Select(c => c.Body!.Value.GetProperty("properties").GetProperty("enabledState").GetString()!));
+        Assert.Equal(2, groupReads);
+    }
+
     internal sealed record Call(string Method, string Uri, string? Authorization, JsonElement? Body);
 
     internal sealed class FakeArm : HttpMessageHandler

@@ -121,7 +121,7 @@ dotnet new homeostat-worker -o Ingest.Worker     # worker service
 
 | Template | Contains |
 |---|---|
-| `homeostat-webapi` | A dependency with a health check, turned into a signal; a condition that renews the client and then serves cached data with a switch; the thread pool detector with an observe-only condition; Homeostat's own health check; status, control and dashboard endpoints (anonymous only in Development, policy `operations` otherwise); audit log |
+| `homeostat-webapi` | A dependency with a health check, turned into a signal; a condition that renews the client and then serves cached data with a switch; the thread pool detector with an observe-only condition; Homeostat's own health check; status, control and dashboard endpoints (anonymous only in Development, policy `operations` otherwise); a `POST /simulate/outage` endpoint, in Development only, that makes the dependency fail so you can watch Homeostat react; a launch profile that runs in Development on `http://localhost:5080`; audit log |
 | `homeostat-worker` | A `RestartableBackgroundService` worker; the memory pressure detector; a backlog probe and a condition that restarts the worker when it is stuck; a condition that restarts it when it crashed; audit log |
 
 Both start in **dry-run**: read the logs, then set `Homeostat:DryRun` to `false` in `appsettings.json` (see

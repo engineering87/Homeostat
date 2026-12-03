@@ -1,8 +1,11 @@
 using Homeostat.Healing;
+using Homeostat.Persistence;
 using Homeostat.Signals;
 using Homeostat.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Homeostat.Tests;
 
@@ -90,6 +93,46 @@ public class RestartApplicationTests
         finally
         {
             Environment.ExitCode = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Restart_counters_carry_an_end_so_the_store_retention_removes_them()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"homeostat-restarts-{Guid.NewGuid():N}.json");
+        try
+        {
+            var time = new FakeTimeProvider(DateTimeOffset.Parse("2020-03-01T10:00:00Z"));
+            var limits = new RestartLimits(TimeSpan.Zero, MaxRestarts: 3, TimeSpan.FromHours(1));
+            var window = time.GetUtcNow().UtcTicks / limits.Window.Ticks;
+            string attemptsKey, allowedKey;
+            using (var store = new FileHomeostatStore(path))
+            {
+                var collection = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(time);
+                collection.AddHomeostat(h => h.UseStore(_ => store));
+                await using var services = collection.BuildServiceProvider();
+                var application = services.GetRequiredService<IOptions<HomeostatOptions>>().Value.ApplicationName;
+                attemptsKey = $"restarts/{application}/attempts/{window}";
+                allowedKey = $"restarts/{application}/allowed/{window}";
+                var context = new HealingContext("pool-exhausted", new Signal("pool", SignalSeverity.Unhealthy, time.GetUtcNow()), 0, "restart",
+                    time.GetUtcNow(), services, () => throw new NotSupportedException());
+
+                await RestartGuard.EnsureAllowedAsync(context, limits, CancellationToken.None);
+
+                // The end of the time each counter is read: attempts to the end of their window, allowed to the next one's.
+                Assert.Equal(new DateTimeOffset((window + 1) * limits.Window.Ticks, TimeSpan.Zero), (await store.GetPlanStateAsync(attemptsKey)).LastRunEndedAt);
+                Assert.Equal(new DateTimeOffset((window + 2) * limits.Window.Ticks, TimeSpan.Zero), (await store.GetPlanStateAsync(allowedKey)).LastRunEndedAt);
+                Assert.Equal(1, (await store.GetPlanStateAsync(allowedKey)).ConsecutiveFailures);
+            }
+
+            // Years later (real time), the file store's retention drops them.
+            using var reopened = new FileHomeostatStore(path);
+            Assert.Equal(0, (await reopened.GetPlanStateAsync(attemptsKey)).ConsecutiveFailures);
+            Assert.Equal(0, (await reopened.GetPlanStateAsync(allowedKey)).ConsecutiveFailures);
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

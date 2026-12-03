@@ -206,7 +206,9 @@ Maintainers only.
    and creates the GitHub release with the packages, the SBOM and the provenance. Versions with a suffix (`-rc.1`) are
    marked as pre-releases. If a push fails halfway, run the workflow again: packages already on NuGet are skipped. The version
    comes from the tag (`-p:HomeostatVersion=1.0.0`); preview packages get `-preview.1` on a release and `-preview.0.rc.N` on a release candidate (see
-   [Stable and preview packages](docs/versioning.md#stable-and-preview-packages)). To promote a preview package,
+   [Stable and preview packages](docs/versioning.md#stable-and-preview-packages)). Its last job waits until nuget.org
+   has indexed every package (up to an hour), then installs the templates from nuget.org and builds a project from
+   each, as a new user would: if it fails, the release reached NuGet broken, and needs a fixed version. To promote a preview package,
    remove `<HomeostatPreview>true</HomeostatPreview>` from its project and move it to the stable rows of
    `docs/versioning.md` and `docs/packages.md` (a test checks that they agree).
 

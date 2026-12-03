@@ -35,7 +35,8 @@ or pull request.
 
 A contributor who has made sustained, good-quality contributions (code, reviews, documentation, help to users) and
 follows the code of conduct can be invited to become a maintainer, with commit rights. New maintainers are listed in
-this file, through a pull request. Maintainers who no longer have time can step down at any moment, and are listed as
+this file and in [`.github/CODEOWNERS`](.github/CODEOWNERS) (so that pull requests ask for their review), through a
+pull request. Maintainers who no longer have time can step down at any moment, and are listed as
 emeritus.
 
 ## Releases

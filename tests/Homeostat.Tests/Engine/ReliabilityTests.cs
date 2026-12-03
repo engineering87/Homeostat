@@ -26,7 +26,7 @@ public class ReliabilityTests
         builder.Logging.ClearProviders();
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(5));
         builder.Services.AddHomeostat(h => h
-            .UseStore(_ => new SilentStore())
+            .UseStore(_ => new FaultyStore().HangAll())
             .Configure(o => o.DryRun = false)
             .AddCondition("feed-down", c => c.ForSource("feed").Heal(p => p.With("renew", _ => { }))));
         builder.Services.AddHealthChecks().AddHomeostatCheck();
@@ -126,47 +126,5 @@ public class ReliabilityTests
     {
         public Task<VerificationOutcome> VerifyAsync(HealingContext context, TimeSpan timeout, CancellationToken cancellationToken)
             => new TaskCompletionSource<VerificationOutcome>().Task;
-    }
-
-    /// <summary>A store whose calls never complete and ignore their token, the worst a custom store can do.</summary>
-    private sealed class SilentStore : IHomeostatStore
-    {
-        public ValueTask<bool> TryConsumeGroupBudgetAsync(string group, DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask<int> GetGroupBudgetUsedAsync(string group, DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) => Never<int>();
-
-        public ValueTask<bool> TrySetGroupPauseAsync(string group, PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => Never<bool>();
-
-        private static ValueTask<T> Never<T>() => new(new TaskCompletionSource<T>().Task);
-
-        private static ValueTask Never() => new(new TaskCompletionSource().Task);
-
-        public ValueTask<PlanState> GetPlanStateAsync(string key, CancellationToken cancellationToken = default) => Never<PlanState>();
-
-        public ValueTask<PlanState> UpdatePlanStateAsync(string key, PlanStateUpdate update, CancellationToken cancellationToken = default) => Never<PlanState>();
-
-        public ValueTask<bool> TryConsumeBudgetAsync(DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask<int> GetBudgetUsedAsync(DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) => Never<int>();
-
-        public ValueTask AppendRunAsync(HealingRunRecord run, int maxRuns, CancellationToken cancellationToken = default) => Never();
-
-        public ValueTask<IReadOnlyList<HealingRunRecord>> GetRecentRunsAsync(int maxRuns, CancellationToken cancellationToken = default) => Never<IReadOnlyList<HealingRunRecord>>();
-
-        public ValueTask<ControlState> GetControlStateAsync(CancellationToken cancellationToken = default) => Never<ControlState>();
-
-        public ValueTask<bool> TrySetPauseAsync(PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask<bool> TrySetSwitchAsync(string name, SwitchState? state, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask<bool> TryClaimSwitchAsync(SwitchState state, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask<bool> TryReleaseSwitchAsync(string name, string condition, string? instance, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask AddApprovalAsync(ApprovalRecord approval, CancellationToken cancellationToken = default) => Never();
-
-        public ValueTask<bool> TryResolveApprovalAsync(string id, ApprovalStatus status, string? resolvedBy, CancellationToken cancellationToken = default) => Never<bool>();
-
-        public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) => Never();
     }
 }

@@ -437,6 +437,29 @@ public class HistoryAndSeasonalityTests
         }
     }
 
+    [Fact]
+    public async Task A_replay_report_counts_its_signals_over_a_since_until_range()
+    {
+        var start = DateTimeOffset.Parse("2026-11-04T10:00:00Z");
+        var report = await HomeostatReplay.RunAsync(
+            [
+                new RecordedSignal { Timestamp = start, Source = "feed", Severity = SignalSeverity.Unhealthy },
+                new RecordedSignal { Timestamp = start.AddMinutes(1), Source = "feed", Severity = SignalSeverity.Healthy },
+            ],
+            h => h.AddCondition("feed-down", c => c.ForSource("feed")));
+
+        Assert.Equal(2, report.SignalCount);
+        Assert.Equal(start, report.Since);
+        Assert.Equal(start.AddMinutes(1), report.Until);
+        Assert.StartsWith("Replay of 2 signals from", report.ToText());
+
+        // The CLI's JSON keeps its names.
+        var json = Homeostat.Cli.Replay.ToJson(report);
+        Assert.Contains("\"signals\": 2", json);
+        Assert.Contains("\"from\":", json);
+        Assert.Contains("\"to\":", json);
+    }
+
     // ---------------------------------------------------------------- Teams
 
     private static readonly string Token = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
@@ -574,62 +597,12 @@ public class HistoryAndSeasonalityTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    /// <summary>A store whose condition history can fail, as during a network outage.</summary>
-    private sealed class FlakyStore : IHomeostatStore
-    {
-        public ValueTask<bool> TryConsumeGroupBudgetAsync(string group, DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) => _inner.TryConsumeGroupBudgetAsync(group, now, limit, window, cancellationToken);
-
-        public ValueTask<int> GetGroupBudgetUsedAsync(string group, DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) => _inner.GetGroupBudgetUsedAsync(group, now, window, cancellationToken);
-
-        public ValueTask<bool> TrySetGroupPauseAsync(string group, PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => _inner.TrySetGroupPauseAsync(group, pause, decidedAt, cancellationToken);
-
-        private readonly InMemoryHomeostatStore _inner = new();
-
-        public volatile bool Failing;
-
-        public ValueTask<PlanState> GetPlanStateAsync(string key, CancellationToken cancellationToken = default) => _inner.GetPlanStateAsync(key, cancellationToken);
-
-        public ValueTask<PlanState> UpdatePlanStateAsync(string key, PlanStateUpdate update, CancellationToken cancellationToken = default) => _inner.UpdatePlanStateAsync(key, update, cancellationToken);
-
-        public ValueTask<bool> TryConsumeBudgetAsync(DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) => _inner.TryConsumeBudgetAsync(now, limit, window, cancellationToken);
-
-        public ValueTask<int> GetBudgetUsedAsync(DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) => _inner.GetBudgetUsedAsync(now, window, cancellationToken);
-
-        public ValueTask AppendRunAsync(HealingRunRecord run, int maxRuns, CancellationToken cancellationToken = default) => _inner.AppendRunAsync(run, maxRuns, cancellationToken);
-
-        public ValueTask<IReadOnlyList<HealingRunRecord>> GetRecentRunsAsync(int maxRuns, CancellationToken cancellationToken = default) => _inner.GetRecentRunsAsync(maxRuns, cancellationToken);
-
-        public bool SupportsConditionHistory => true;
-
-        public ValueTask AppendConditionEventAsync(ConditionEventRecord conditionEvent, int maxEvents, CancellationToken cancellationToken = default)
-            => Failing ? throw new IOException("store down") : _inner.AppendConditionEventAsync(conditionEvent, maxEvents, cancellationToken);
-
-        public ValueTask<IReadOnlyList<ConditionEventRecord>> GetConditionEventsAsync(int maxEvents, CancellationToken cancellationToken = default)
-            => Failing ? throw new IOException("store down") : _inner.GetConditionEventsAsync(maxEvents, cancellationToken);
-
-        public ValueTask<ControlState> GetControlStateAsync(CancellationToken cancellationToken = default) => _inner.GetControlStateAsync(cancellationToken);
-
-        public ValueTask<bool> TrySetPauseAsync(PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => _inner.TrySetPauseAsync(pause, decidedAt, cancellationToken);
-
-        public ValueTask<bool> TrySetSwitchAsync(string name, SwitchState? state, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => _inner.TrySetSwitchAsync(name, state, decidedAt, cancellationToken);
-
-        public ValueTask<bool> TryClaimSwitchAsync(SwitchState state, CancellationToken cancellationToken = default) => _inner.TryClaimSwitchAsync(state, cancellationToken);
-
-        public ValueTask<bool> TryReleaseSwitchAsync(string name, string condition, string? instance, DateTimeOffset decidedAt, CancellationToken cancellationToken = default)
-            => _inner.TryReleaseSwitchAsync(name, condition, instance, decidedAt, cancellationToken);
-
-        public ValueTask AddApprovalAsync(ApprovalRecord approval, CancellationToken cancellationToken = default) => _inner.AddApprovalAsync(approval, cancellationToken);
-
-        public ValueTask<bool> TryResolveApprovalAsync(string id, Homeostat.Healing.ApprovalStatus status, string? resolvedBy, CancellationToken cancellationToken = default)
-            => _inner.TryResolveApprovalAsync(id, status, resolvedBy, cancellationToken);
-
-        public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) => _inner.RemoveApprovalAsync(id, cancellationToken);
-    }
-
     [Fact]
     public async Task Condition_events_survive_a_store_outage()
     {
-        var store = new FlakyStore { Failing = true };
+        var store = new FaultyStore { SupportsConditionHistory = true }
+            .Fail(nameof(IHomeostatStore.AppendConditionEventAsync), () => new IOException("store down"))
+            .Fail(nameof(IHomeostatStore.GetConditionEventsAsync), () => new IOException("store down"));
         await using var host = await HomeostatTestHost.StartAsync(h => h
             .UseStore(_ => store)
             .AddCondition("feed-down", c => c.ForSource("feed")));
@@ -641,7 +614,7 @@ public class HistoryAndSeasonalityTests
         Assert.Equal(ConditionEventKind.Activated, Assert.Single(await host.Control.GetConditionHistoryAsync()).Kind);
 
         // When it recovers, the event is written by the next retry.
-        store.Failing = false;
+        store.Heal();
         await PollyControlTests.WaitUntilAsync(() =>
         {
             host.Time.Advance(TimeSpan.FromSeconds(31));

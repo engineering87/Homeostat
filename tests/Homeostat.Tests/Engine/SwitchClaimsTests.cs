@@ -132,6 +132,44 @@ public class SwitchClaimsTests
     }
 
     [Fact]
+    public async Task The_hold_of_an_application_switch_leaves_alone_a_claim_made_since_without_it()
+    {
+        var logs = new TestLogs();
+        await using var host = await HomeostatTestHost.StartAsync(
+            h => h.AddCondition(Condition, c => c.ForSource("feed").Heal(p => p.TurnOnSwitch(Switch).HoldAtMost(TimeSpan.FromMinutes(10)).OncePerCluster())),
+            services => services.AddSingleton<ILoggerProvider>(logs),
+            new HomeostatTestHostOptions { AutoAdvanceStep = null });
+        host.Control.Pause();
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        await host.WaitForConditionAsync(Condition, ConditionStatus.Active);
+        var tracker = host.Services.GetRequiredService<ConditionSet>().Get(Condition)!;
+        var switches = host.Services.GetRequiredService<HomeostatSwitches>();
+        var claims = new SwitchClaims(switches, host.Services.GetRequiredService<SwitchOwnership>(), host.Time, logs.CreateLogger("test"));
+        var run = new HealingRun(
+            tracker, tracker.Definition.Plan!, new Signal("feed", SignalSeverity.Unhealthy, host.Time.GetUtcNow()),
+            Condition, group: null, guardrails: null, CancellationToken.None);
+
+        await switches.TurnOnForConditionAsync(Switch, Condition, CancellationToken.None);
+        await claims.ClaimAsync(run, run.Plan.Steps[0], turnedOnByHand: false);   // held until minute 10
+        await Task.Delay(100);
+
+        // Minute 5: the claim ends, and the condition claims the switch again, not through this hold (a plan reloaded
+        // without HoldAtMost, for example).
+        host.Time.Advance(TimeSpan.FromMinutes(5));
+        Assert.True(await switches.ReleaseOwnedAsync(Switch, Condition, CancellationToken.None));
+        host.Time.Advance(TimeSpan.FromSeconds(1));   // a later decision than the release
+        await switches.TurnOnForConditionAsync(Switch, Condition, CancellationToken.None);
+        var later = switches.GetShared(Switch)!.At;
+
+        // Minute 10: the first hold ends, but the claim it was for is gone; the later one stays.
+        host.Time.Advance(TimeSpan.FromMinutes(5));
+        await Task.Delay(300);
+        Assert.True(switches.IsOn(Switch));
+        Assert.Equal(later, switches.GetShared(Switch)?.At);
+        Assert.DoesNotContain(logs.Messages(LogLevel.Warning), m => m.Contains("(HoldAtMost)", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_hold_of_an_earlier_claim_does_not_cut_a_later_claim_short()
     {
         var logs = new TestLogs();

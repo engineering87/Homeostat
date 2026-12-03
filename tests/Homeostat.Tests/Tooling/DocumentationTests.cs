@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using Homeostat.AspNetCore;
 using Homeostat.Calls;
 using Homeostat.Conditions;
@@ -131,6 +133,40 @@ public class DocumentationTests
             .ToList();
         Assert.True(missing.Count == 0, "docs/toc.yml misses: " + string.Join(", ", missing));
     }
+
+    [Fact]
+    public void Every_test_the_documentation_names_exists()
+    {
+        // The decisions (and other pages) name the tests that guard them as `ClassTests.Method_name`: a test renamed or
+        // moved to another class must take the documentation with it.
+        var tests = typeof(DocumentationTests).Assembly.GetTypes()
+            .Where(type => type.Name.EndsWith("Tests", StringComparison.Ordinal))
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(method => method.IsDefined(typeof(FactAttribute)) || method.IsDefined(typeof(TheoryAttribute)))
+                .Select(method => $"{type.Name}.{method.Name}"))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var root = RepositoryRoot();
+        var found = 0;
+        var missing = new List<string>();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories))
+        {
+            foreach (Match reference in TestReference.Matches(File.ReadAllText(file)))
+            {
+                found++;
+                if (!tests.Contains(reference.Groups[1].Value))
+                {
+                    missing.Add($"{Path.GetRelativePath(root, file).Replace('\\', '/')}: {reference.Groups[1].Value}");
+                }
+            }
+        }
+
+        Assert.True(found > 0, "No test is named in docs/: the pattern no longer matches how the documentation names them.");
+        Assert.True(missing.Count == 0, "Tests named in the documentation that do not exist:" + Environment.NewLine + string.Join(Environment.NewLine, missing));
+    }
+
+    /// <summary>A test named in backticks: a class whose name ends in <c>Tests</c>, a dot, and a method (not a file such as <c>FooTests.cs</c>).</summary>
+    private static readonly Regex TestReference = new(@"`([A-Z][A-Za-z0-9]*Tests\.(?!cs`)[A-Za-z_][A-Za-z0-9_]*)`", RegexOptions.CultureInvariant);
 
     private static string RepositoryRoot() => Repository.Root;
 }

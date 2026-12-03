@@ -112,4 +112,15 @@ public class DashboardTests
             .Single(e => e.RoutePattern.RawText == "/ops/homeostat/dashboard");
         Assert.Equal("operations", endpoint.Metadata.GetMetadata<IAuthorizeData>()?.Policy);
     }
+
+    [Fact]
+    public async Task The_dashboard_shows_the_detail_of_a_failed_change()
+    {
+        using var reader = new StreamReader(typeof(HomeostatDashboardExtensions).Assembly.GetManifestResourceStream("Homeostat.AspNetCore.Dashboard.dashboard.js")!);
+        var js = await reader.ReadToEndAsync();
+
+        Assert.Contains("body.detail", js);
+        Assert.Contains("await problemText(response)", js);
+        Assert.False(js.Contains("innerHTML", StringComparison.Ordinal));
+    }
 }

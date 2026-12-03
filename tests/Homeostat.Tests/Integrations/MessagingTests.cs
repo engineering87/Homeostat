@@ -160,6 +160,25 @@ public class MessagingTests
         Assert.True(switches.IsOn(ConsumerSwitches.Paused("ingest")));
     }
 
+    [Fact]
+    public async Task A_registered_pause_gate_is_shared_and_follows_its_switch()
+    {
+        await using var host = await HomeostatTestHost.StartAsync(h => h
+            .AddPauseGate("telemetry-ingest")
+            .AddCondition("archive-down", c => c.ForSource("archive-db").Heal(p => p
+                .PauseConsumer("telemetry-ingest")
+                .UseVerifier<BuiltInActionTests.AlwaysHealed>())));
+        var gate = host.Services.GetRequiredKeyedService<PauseGate>("telemetry-ingest");
+        Assert.Same(gate, host.Services.GetRequiredKeyedService<PauseGate>("telemetry-ingest"));
+
+        host.Publish("archive-db", SignalSeverity.Unhealthy);
+        await host.WaitForRunAsync("archive-down");
+        await PollyControlTests.WaitUntilAsync(() => gate.IsPaused);
+
+        host.Publish("archive-db", SignalSeverity.Healthy);
+        await PollyControlTests.WaitUntilAsync(() => !gate.IsPaused);
+    }
+
     // ---------------------------------------------------------------- event counters
 
     [EventSource(Name = "Homeostat-Tests-Pool")]
@@ -304,6 +323,79 @@ public class MessagingTests
         Assert.Equal(0, closed.Starts);
     }
 
+    private sealed class StartLaterProcessor : ServiceBusProcessor
+    {
+        private volatile bool _processing;
+
+        public int Starts;
+
+        public int Stops;
+
+        public override bool IsProcessing => _processing;
+
+        public volatile bool Closed;
+
+        public override bool IsClosed => Closed;
+
+        public override Task StartProcessingAsync(CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Starts);
+            _processing = true;
+            return Task.CompletedTask;
+        }
+
+        public override Task StopProcessingAsync(CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Stops);
+            _processing = false;
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task A_Service_Bus_processor_paused_before_it_starts_is_stopped_when_it_starts_and_resumed_after()
+    {
+        var processor = new StartLaterProcessor();
+        var pausable = new PausableServiceBusProcessor("ingest", processor, TimeSpan.FromMilliseconds(10));
+
+        // The switch was already on at startup: the pause finds the processor not started yet.
+        await pausable.PauseAsync(CancellationToken.None);
+        Assert.Equal(0, processor.Stops);
+
+        // The application starts it afterwards: the standing pause stops it.
+        await processor.StartProcessingAsync();
+        await PollyControlTests.WaitUntilAsync(() => !processor.IsProcessing);
+
+        // Stopped by Homeostat, so the resume starts it, and the watch ends with the resume.
+        await pausable.ResumeAsync(CancellationToken.None);
+        Assert.True(processor.IsProcessing);
+        await Task.Delay(100);
+        Assert.True(processor.IsProcessing);
+        Assert.Equal(1, processor.Stops);
+    }
+
+    [Fact]
+    public async Task A_Service_Bus_processor_the_application_never_started_is_not_started_by_the_resume()
+    {
+        var processor = new StartLaterProcessor();
+        var pausable = new PausableServiceBusProcessor("ingest", processor, TimeSpan.FromMilliseconds(10));
+
+        await pausable.PauseAsync(CancellationToken.None);
+        await Task.Delay(50);
+        await pausable.ResumeAsync(CancellationToken.None);
+
+        Assert.Equal((0, 0), (processor.Starts, processor.Stops));   // I5: the application decides when it starts
+
+        // A processor closed while paused ends the watch, and is never started.
+        var closed = new StartLaterProcessor();
+        var other = new PausableServiceBusProcessor("ingest", closed, TimeSpan.FromMilliseconds(10));
+        await other.PauseAsync(CancellationToken.None);
+        closed.Closed = true;
+        await Task.Delay(50);
+        await other.ResumeAsync(CancellationToken.None);
+        Assert.Equal(0, closed.Starts);
+    }
+
     // ---------------------------------------------------------------- RabbitMQ
 
     [Fact]
@@ -407,6 +499,77 @@ public class MessagingTests
         open = false;
         await consumer.PauseAsync(CancellationToken.None);
         Assert.False(consumer.IsConsuming);
+    }
+
+    [Fact]
+    public async Task A_RabbitMQ_cancel_that_timed_out_is_sent_again_on_resume_and_the_consumer_subscribes_again()
+    {
+        // The first cancel times out on an open channel (the broker under a resource alarm); it may have been applied
+        // all the same, the late cancel-ok being discarded by the client.
+        var tags = 0;
+        var cancels = 0;
+        MessagingTests.Recorder<IChannel>? recorderRef = null;
+        var (channel, recorder) = MessagingTests.Recorder<IChannel>.Create((method, args) => method.Name switch
+        {
+            "BasicConsumeAsync" => Task.FromResult($"tag-{++tags}"),
+            "BasicCancelAsync" => ++cancels == 1
+                ? Task.FromException(new TimeoutException("cancel-ok not received in time"))
+                : ConfirmCancel(recorderRef!, (string)args[0]!),
+            "get_IsOpen" => true,
+            _ => throw new NotSupportedException(method.Name),
+        });
+        recorderRef = recorder;
+        var consumer = new PausableRabbitMqConsumer("thumbnails", channel, "thumbnails", autoAck: false, new AsyncDefaultBasicConsumerStub(channel));
+
+        await consumer.StartAsync();
+        await Assert.ThrowsAsync<TimeoutException>(() => consumer.PauseAsync(CancellationToken.None));
+        Assert.True(consumer.IsConsuming);   // unknown: the broker may still have the subscription
+
+        // The condition clears: the resume cancels the old tag again (the broker answers cancel-ok, known or not),
+        // then subscribes, so the queue has a consumer again.
+        await consumer.ResumeAsync(CancellationToken.None);
+        Assert.Equal(["BasicConsumeAsync", "BasicCancelAsync", "BasicCancelAsync", "BasicConsumeAsync"], recorder.Calls.Select(c => c.Method).Where(m => m != "get_IsOpen"));
+        Assert.Equal(["tag-1", "tag-1"], recorder.Calls.Where(c => c.Method == "BasicCancelAsync").Select(c => (string)c.Arguments[0]!));
+        Assert.True(consumer.IsConsuming);
+
+        // A cancel-ok is matched by value and ends only the subscription it names.
+        var wrapper = (IAsyncBasicConsumer)recorder.Calls[^1].Arguments[6]!;
+        await wrapper.HandleBasicCancelOkAsync("tag-1");
+        Assert.True(consumer.IsConsuming);
+        await wrapper.HandleBasicCancelOkAsync(new string("tag-2".AsSpan()));
+        Assert.False(consumer.IsConsuming);
+    }
+
+    [Fact]
+    public async Task A_RabbitMQ_resume_whose_second_cancel_fails_stays_paused_and_is_retried()
+    {
+        var cancels = 0;
+        var (channel, recorder) = MessagingTests.Recorder<IChannel>.Create((method, _) => method.Name switch
+        {
+            "BasicConsumeAsync" => Task.FromResult("tag-1"),
+            "BasicCancelAsync" => ++cancels <= 2 ? Task.FromException(new TimeoutException("cancel-ok not received in time")) : Task.CompletedTask,
+            "get_IsOpen" => true,
+            _ => throw new NotSupportedException(method.Name),
+        });
+        var consumer = new PausableRabbitMqConsumer("thumbnails", channel, "thumbnails", autoAck: false, new AsyncDefaultBasicConsumerStub(channel));
+
+        await consumer.StartAsync();
+        await Assert.ThrowsAsync<TimeoutException>(() => consumer.PauseAsync(CancellationToken.None));
+
+        // Fail closed: no second subscription next to one that may still be alive.
+        await Assert.ThrowsAsync<TimeoutException>(() => consumer.ResumeAsync(CancellationToken.None));
+        Assert.Equal(1, recorder.Calls.Count(c => c.Method == "BasicConsumeAsync"));
+
+        await consumer.ResumeAsync(CancellationToken.None);
+        Assert.Equal(["BasicConsumeAsync", "BasicCancelAsync", "BasicCancelAsync", "BasicCancelAsync", "BasicConsumeAsync"], recorder.Calls.Select(c => c.Method).Where(m => m != "get_IsOpen"));
+        Assert.True(consumer.IsConsuming);
+    }
+
+    /// <summary>What the client does when cancel-ok arrives in time: tells the consumer, then completes.</summary>
+    private static async Task ConfirmCancel(MessagingTests.Recorder<IChannel> recorder, string tag)
+    {
+        var consumer = recorder.Calls.Last(c => c.Method == "BasicConsumeAsync" && Equals(c.Arguments[0], "thumbnails")).Arguments[6] as IAsyncBasicConsumer;
+        await consumer!.HandleBasicCancelOkAsync(tag);
     }
 
     private sealed class AsyncDefaultBasicConsumerStub(IChannel channel) : AsyncDefaultBasicConsumer(channel);
@@ -516,6 +679,19 @@ public class MessagingTests
         Assert.Equal([new TopicPartition("telemetry", 0)], (IEnumerable<TopicPartition>)resume.Arguments[0]!);
     }
 
+    [Fact]
+    public async Task A_registered_kafka_gate_records_the_pause_for_the_consume_loop()
+    {
+        await using var host = await HomeostatTestHost.StartAsync(h => h
+            .AddKafkaPauseGate("telemetry")
+            .AddCondition("archive-down", c => c.ForSource("archive-db")));
+        var gate = host.Services.GetRequiredKeyedService<KafkaPauseGate>("telemetry");
+
+        host.Services.GetRequiredService<IHomeostatSwitches>().TurnOn(ConsumerSwitches.Paused("telemetry"));
+        await PollyControlTests.WaitUntilAsync(() => gate.IsPauseRequested);
+        Assert.Contains("telemetry", host.Services.GetRequiredService<IHomeostatConsumers>().Names);
+    }
+
     // ---------------------------------------------------------------- Aspire
 
     [Fact]
@@ -533,5 +709,17 @@ public class MessagingTests
         Assert.Null(HomeostatResourceBuilderExtensions.PauseQuery(null));
         Assert.Equal("https://localhost:7001/homeostat/pause?for=00%3A30%3A00",
             HomeostatResourceBuilderExtensions.WithQuery(new Uri("https://localhost:7001/homeostat/pause"), "for=00%3A30%3A00").ToString());
+    }
+
+    [Fact]
+    public void A_root_prefix_gives_paths_without_a_double_slash()
+    {
+        Assert.Equal(string.Empty, HomeostatResourceBuilderExtensions.NormalizePrefix("/"));
+        Assert.Equal(string.Empty, HomeostatResourceBuilderExtensions.NormalizePrefix(" / "));
+        Assert.Equal("/pause", $"{HomeostatResourceBuilderExtensions.NormalizePrefix("/")}/pause");
+        Assert.Equal("https://localhost:7001/dashboard",
+            HomeostatResourceBuilderExtensions.DashboardUrl(new Uri("https://localhost:7001/swagger"), HomeostatResourceBuilderExtensions.NormalizePrefix("/")).ToString());
+        Assert.Equal("/homeostat", HomeostatResourceBuilderExtensions.NormalizePrefix("/homeostat/"));
+        Assert.Throws<ArgumentException>(() => HomeostatResourceBuilderExtensions.NormalizePrefix("/a//b"));
     }
 }

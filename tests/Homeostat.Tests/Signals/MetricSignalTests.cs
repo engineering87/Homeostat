@@ -193,4 +193,82 @@ public class MetricSignalTests
         Assert.InRange(signal.Value!.Value, 0.09, 0.11);
         Assert.Equal(SignalSeverity.Unhealthy, signal.Severity);
     }
+
+    [Fact]
+    public void Server_signal_thresholds_are_named_by_their_quantity_and_reach_the_metric_signal()
+    {
+        var services = new ServiceCollection();
+        services.AddHomeostat(h => h
+            .AddServerLatencySignal(o => { o.DegradedLatency = TimeSpan.FromMilliseconds(250); o.UnhealthyLatency = TimeSpan.FromSeconds(1); })
+            .AddServerErrorRateSignal(o => { o.DegradedErrorRatio = 0.02; o.UnhealthyErrorRatio = 0.1; }));
+
+        var watches = services.Select(d => d.ImplementationInstance).OfType<MetricWatch>().ToDictionary(w => w.Source);
+        Assert.Equal((0.25, 1d), (watches["http-server:latency"].DegradedAbove, watches["http-server:latency"].UnhealthyAbove));
+        Assert.Equal((0.02, 0.1), (watches["http-server:errors"].DegradedAbove, watches["http-server:errors"].UnhealthyAbove));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(500), new ServerLatencySignalOptions().DegradedLatency);
+        Assert.Equal(TimeSpan.FromSeconds(2), new ServerLatencySignalOptions().UnhealthyLatency);
+        Assert.Equal(0.01, new ServerErrorRateSignalOptions().DegradedErrorRatio);
+        Assert.Equal(0.05, new ServerErrorRateSignalOptions().UnhealthyErrorRatio);
+    }
+
+    [Fact]
+    public void An_observable_series_that_stops_reporting_no_longer_counts()
+    {
+        var watch = new MetricWatch("db.client.connections.usage", null, "db:pool", MetricStatistic.Last, [], null, null, null, null, null, minimumCount: 1);
+        var now = DateTimeOffset.UtcNow;
+
+        watch.Record(10, null, InstrumentKind.ObservableUpDownCounter, "pool=a");
+        watch.Record(10, null, InstrumentKind.ObservableUpDownCounter, "pool=b");
+        Assert.Equal(20, watch.Collect(now, TimeSpan.FromSeconds(10))!.Value);
+
+        watch.Record(10, null, InstrumentKind.ObservableUpDownCounter, "pool=a");
+        Assert.Equal(10, watch.Collect(now, TimeSpan.FromSeconds(10))!.Value);
+    }
+
+    [Fact]
+    public void Metric_signal_thresholds_must_be_finite_and_ordered()
+    {
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.UnhealthyAbove(double.NaN))));
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.DegradedAbove(double.PositiveInfinity))));
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.DegradedAbove(3).UnhealthyAbove(1))));
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.DegradedBelow(1).UnhealthyBelow(3))));
+
+        // Equal thresholds and one-sided ones stay valid.
+        new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.DegradedAbove(2).UnhealthyAbove(2).DegradedBelow(1)));
+    }
+
+    [Fact]
+    public async Task The_npgsql_preset_reports_the_share_of_used_connections_of_one_pool()
+    {
+        using var meter = new Meter("Npgsql");
+        meter.CreateObservableUpDownCounter("db.client.connection.count", () => new[]
+        {
+            new Measurement<int>(47, new("db.client.connection.pool.name", "reports"), new("db.client.connection.state", "used")),
+            new Measurement<int>(3, new("db.client.connection.pool.name", "reports"), new("db.client.connection.state", "idle")),
+            new Measurement<int>(90, new("db.client.connection.pool.name", "other"), new("db.client.connection.state", "used")),
+        });
+
+        var services = new ServiceCollection();
+        var time = new FakeTimeProvider();
+        services.AddSingleton<TimeProvider>(time);
+        services.AddHomeostat(h => h.AddNpgsqlPoolSignal(o => { o.MaxPoolSize = 50; o.DataSourceName = "reports"; }));
+        using var detector = services.BuildServiceProvider().GetServices<ISignalDetector>().OfType<MetricSignalDetector>().Single();
+
+        var sink = new CollectingPublisher();
+        await detector.DetectAsync(sink, CancellationToken.None);
+        time.Advance(TimeSpan.FromSeconds(10));
+        await detector.DetectAsync(sink, CancellationToken.None);
+
+        var signal = sink.Signals.Last(s => s.Source == "npgsql:pool");
+        Assert.Equal(0.94, signal.Value!.Value, 6);
+        Assert.Equal(SignalSeverity.Degraded, signal.Severity);
+    }
+
+    [Fact]
+    public void Scale_rejects_zero_and_non_finite_factors()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.Scale(0).UnhealthyAbove(1))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection().AddHomeostat(h => h.AddMetricSignal("x", m => m.Scale(double.NaN).UnhealthyAbove(1))));
+    }
 }

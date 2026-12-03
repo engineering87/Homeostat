@@ -144,4 +144,31 @@ public class ConditionTrackerTests
         var builder = new ConditionBuilder("test", new ServiceCollection());
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.ClearAfter(TimeSpan.FromSeconds(-1)));
     }
+
+    [Fact]
+    public void Two_triggering_signals_far_apart_do_not_sustain_a_condition()
+    {
+        var tracker = new ConditionTracker(new ConditionBuilder("feed-down", new ServiceCollection())
+            .ForSource("feed").SustainedFor(TimeSpan.FromMinutes(5)).Build());
+        var start = DateTimeOffset.UtcNow;
+
+        Assert.Equal(ConditionTransition.None, tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, start)));
+        Assert.Equal(ConditionTransition.None, tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, start.AddHours(1))));
+        Assert.Equal(ConditionStatus.Pending, tracker.Status);
+
+        // Signals that keep coming sustain it from the restart.
+        Assert.Equal(ConditionTransition.None, tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, start.AddHours(1).AddMinutes(3))));
+        Assert.Equal(ConditionTransition.Activated, tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, start.AddHours(1).AddMinutes(5))));
+    }
+
+    [Fact]
+    public void A_slow_source_still_sustains_a_condition()
+    {
+        var tracker = new ConditionTracker(new ConditionBuilder("feed-down", new ServiceCollection())
+            .ForSource("feed").SustainedFor(TimeSpan.FromSeconds(30)).Build());
+        var start = DateTimeOffset.UtcNow;
+
+        tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, start));
+        Assert.Equal(ConditionTransition.Activated, tracker.Observe(new Signal("feed", SignalSeverity.Unhealthy, start.AddMinutes(2))));
+    }
 }

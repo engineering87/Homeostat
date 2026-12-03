@@ -25,7 +25,7 @@ public class HealingGroupReviewTests
     [Fact]
     public async Task A_group_pause_the_store_refuses_for_its_limit_from_a_stale_view_fails_and_is_not_deferred()
     {
-        var store = new DownStore();
+        var store = new FaultyStore();
         var logs = new LogCollector();
         await using var a = await StartInstanceAsync("a", store, logs);
         await using var b = await StartInstanceAsync("b", store);
@@ -62,7 +62,7 @@ public class HealingGroupReviewTests
     [Fact]
     public async Task A_group_pause_deferred_during_an_outage_and_then_refused_for_the_limit_is_dropped_with_a_warning()
     {
-        var store = new DownStore();
+        var store = new FaultyStore();
         var logs = new LogCollector();
         await using var a = await StartInstanceAsync("a", store, logs);
         for (var i = 0; i < ControlState.MaxGroupPauses - 1; i++)
@@ -73,13 +73,13 @@ public class HealingGroupReviewTests
         await RefreshAsync(a);
 
         // The store is down: the pause applies here at once and is deferred (S1).
-        store.Down = true;
+        store.FailAll();
         await a.Control.PauseGroupAsync("reports", by: "on-call");
         Assert.True(a.Control.IsGroupPaused("reports"));
 
         // Meanwhile another instance took the last room; the store recovers and refuses the deferred pause.
         await store.Inner.TrySetGroupPauseAsync("exports", new PauseState { At = a.Time.GetUtcNow() }, a.Time.GetUtcNow());
-        store.Down = false;
+        store.Heal("*");
         await RefreshAsync(a);
 
         Assert.False(a.Control.IsGroupPaused("reports"));
@@ -97,16 +97,16 @@ public class HealingGroupReviewTests
     {
         // Some stores and clients throw InvalidOperationException in an outage: only a read showing the limit makes it
         // a refusal. Here the reads work and show room: the pause is deferred and written once the store takes writes.
-        var store = new DownStore();
+        var store = new FaultyStore();
         await using var a = await StartInstanceAsync("a", store);
         await RefreshAsync(a);
 
-        store.WritesDown = true;
+        store.Fail(nameof(IHomeostatStore.TrySetGroupPauseAsync));
         await a.Control.PauseGroupAsync("reports", by: "on-call");
         Assert.True(a.Control.IsGroupPaused("reports"));
         Assert.Empty((await store.Inner.GetControlStateAsync()).GroupPauses);
 
-        store.WritesDown = false;
+        store.Heal(nameof(IHomeostatStore.TrySetGroupPauseAsync));
         await RefreshAsync(a);
         Assert.Equal("on-call", Assert.Single((await store.Inner.GetControlStateAsync()).GroupPauses).By);
     }
@@ -145,7 +145,7 @@ public class HealingGroupReviewTests
     [Fact]
     public async Task Before_the_state_is_first_read_the_pending_group_pauses_count_toward_the_limit()
     {
-        var store = new DownStore { Down = true };
+        var store = new FaultyStore().FailAll();
         await using var host = await StartInstanceAsync("a", store);
         Assert.False(Shared(host).IsKnown);
 
@@ -160,7 +160,7 @@ public class HealingGroupReviewTests
         Assert.Equal(ControlState.MaxGroupPauses, Shared(host).Known.GroupPauses.Count);
 
         // The store recovers: the pending pauses are written, the refused one is not.
-        store.Down = false;
+        store.Heal("*");
         await RefreshAsync(host);
         var stored = (await store.Inner.GetControlStateAsync()).GroupPauses;
         Assert.Equal(ControlState.MaxGroupPauses, stored.Count);
@@ -319,7 +319,7 @@ public class HealingGroupReviewTests
         await Shared(host).TryRefreshAsync(CancellationToken.None);
     }
 
-    private static async Task<IReadOnlyList<string>> GroupsInStoreAsync(DownStore store)
+    private static async Task<IReadOnlyList<string>> GroupsInStoreAsync(FaultyStore store)
         => (await store.Inner.GetControlStateAsync()).GroupPauses.Select(p => p.Group).ToArray();
 
     private static string[] GroupBudgetsInFile(string path)
@@ -353,61 +353,5 @@ public class HealingGroupReviewTests
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
                 => owner._entries.Enqueue((logLevel, formatter(state, exception)));
         }
-    }
-
-    /// <summary>An in-memory store that can be down, or fail only its writes of group pauses, with InvalidOperationException as some clients do.</summary>
-    private sealed class DownStore : IHomeostatStore
-    {
-        public InMemoryHomeostatStore Inner { get; } = new();
-
-        public volatile bool Down;
-
-        public volatile bool WritesDown;
-
-        private void Check()
-        {
-            if (Down)
-            {
-                throw new InvalidOperationException("store down");
-            }
-        }
-
-        public ValueTask<bool> TrySetGroupPauseAsync(string group, PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default)
-        {
-            Check();
-            return WritesDown ? throw new InvalidOperationException("store down") : Inner.TrySetGroupPauseAsync(group, pause, decidedAt, cancellationToken);
-        }
-
-        public ValueTask<bool> TryConsumeGroupBudgetAsync(string group, DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return Inner.TryConsumeGroupBudgetAsync(group, now, limit, window, cancellationToken); }
-
-        public ValueTask<int> GetGroupBudgetUsedAsync(string group, DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return Inner.GetGroupBudgetUsedAsync(group, now, window, cancellationToken); }
-
-        public ValueTask<PlanState> GetPlanStateAsync(string key, CancellationToken cancellationToken = default) { Check(); return Inner.GetPlanStateAsync(key, cancellationToken); }
-
-        public ValueTask<PlanState> UpdatePlanStateAsync(string key, PlanStateUpdate update, CancellationToken cancellationToken = default) { Check(); return Inner.UpdatePlanStateAsync(key, update, cancellationToken); }
-
-        public ValueTask<bool> TryConsumeBudgetAsync(DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return Inner.TryConsumeBudgetAsync(now, limit, window, cancellationToken); }
-
-        public ValueTask<int> GetBudgetUsedAsync(DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) { Check(); return Inner.GetBudgetUsedAsync(now, window, cancellationToken); }
-
-        public ValueTask AppendRunAsync(HealingRunRecord run, int maxRuns, CancellationToken cancellationToken = default) { Check(); return Inner.AppendRunAsync(run, maxRuns, cancellationToken); }
-
-        public ValueTask<IReadOnlyList<HealingRunRecord>> GetRecentRunsAsync(int maxRuns, CancellationToken cancellationToken = default) { Check(); return Inner.GetRecentRunsAsync(maxRuns, cancellationToken); }
-
-        public ValueTask<ControlState> GetControlStateAsync(CancellationToken cancellationToken = default) { Check(); return Inner.GetControlStateAsync(cancellationToken); }
-
-        public ValueTask<bool> TrySetPauseAsync(PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return Inner.TrySetPauseAsync(pause, decidedAt, cancellationToken); }
-
-        public ValueTask<bool> TrySetSwitchAsync(string name, SwitchState? state, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return Inner.TrySetSwitchAsync(name, state, decidedAt, cancellationToken); }
-
-        public ValueTask<bool> TryClaimSwitchAsync(SwitchState state, CancellationToken cancellationToken = default) { Check(); return Inner.TryClaimSwitchAsync(state, cancellationToken); }
-
-        public ValueTask<bool> TryReleaseSwitchAsync(string name, string condition, string? instance, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) { Check(); return Inner.TryReleaseSwitchAsync(name, condition, instance, decidedAt, cancellationToken); }
-
-        public ValueTask AddApprovalAsync(ApprovalRecord approval, CancellationToken cancellationToken = default) { Check(); return Inner.AddApprovalAsync(approval, cancellationToken); }
-
-        public ValueTask<bool> TryResolveApprovalAsync(string id, ApprovalStatus status, string? resolvedBy, CancellationToken cancellationToken = default) { Check(); return Inner.TryResolveApprovalAsync(id, status, resolvedBy, cancellationToken); }
-
-        public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) { Check(); return Inner.RemoveApprovalAsync(id, cancellationToken); }
     }
 }

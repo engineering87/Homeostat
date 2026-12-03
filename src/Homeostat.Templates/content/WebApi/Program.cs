@@ -44,6 +44,13 @@ if (app.Environment.IsDevelopment())
     app.MapHomeostatStatus(allowAnonymous: true);
     app.MapHomeostatControl(allowAnonymous: true);
     app.MapHomeostatDashboard(allowAnonymous: true);
+
+    // Try it: POST /simulate/outage makes the provider fail. In dry-run, Homeostat logs what it would do after 30 seconds.
+    app.MapPost("/simulate/outage", (ReferenceDataClient client) =>
+    {
+        client.SimulateOutage();
+        return Results.Accepted();
+    });
 }
 else
 {

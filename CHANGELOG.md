@@ -16,6 +16,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 
 - `HomeostatTestHost.WaitForIdleAsync`: waits until the background work has ended (healing runs, the read-back of the
   store after a change), so a test can arrange an order of events without work started earlier running behind its back.
+- The `homeostat-webapi` template has a `POST /simulate/outage` endpoint, in Development only, that makes its
+  dependency fail, to watch Homeostat react without changing any code. [Getting started](docs/getting-started.md) now
+  begins with it.
 
 ### Changed
 
@@ -36,6 +39,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 
 ### Fixed
 
+- `dotnet run` on a project created from the `homeostat-webapi` template runs in Development, on
+  `http://localhost:5080`: without a launch profile it ran in Production, where the dashboard and the control endpoints
+  need an authorization policy, so the dashboard the template promises did not open.
 - `homeostat coverage --fail-below` reads its value with a dot as the decimal separator on every machine: in a culture
   with a comma (it-IT, de-DE, fr-FR...) `0.8` was refused as out of range.
 - The file store tries again, briefly, when Windows refuses for a moment to replace its file because another process
@@ -65,7 +71,7 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 - Mutation testing of the healing runner's parts with Stryker.NET (a local tool, `dotnet tool restore`), through its
   Microsoft Testing Platform runner: `HOMEOSTAT_MUTATION_TESTING=true` builds the tests with the MTP variant of xUnit v3
   for that run only. `dotnet test`, the IDEs and CI are unchanged. 92% of the mutants are killed; the survivors were
-  reviewed and change nothing observable, but for two cluster edge cases.
+  reviewed and change nothing observable (the last two that did, cluster edge cases, now have tests).
 - Releases can also be started from GitHub (Draft a new release): the release workflow adds the packages, the SBOM and
   the provenance to that release. The release notes are the CHANGELOG.md section of the version, and a version without
   one stops the workflow before anything is published.
@@ -88,6 +94,15 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   the warning, which is logged off the refresh that wrote the change, as its twin test for the pause already did.
 - The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
   fail on a busy machine.
+- Tests of the last two cluster edge cases that mutants showed were not covered: a cluster lease granted after
+  Homeostat stopped waiting for it is released at once, and the end of a `HoldAtMost` leaves alone a claim of the switch
+  made since by other means.
+- The release workflow ends by installing the release as a user would: it waits until nuget.org has indexed every
+  package, then builds a project from each template against nuget.org alone.
+- `.github/CODEOWNERS` asks the maintainers for a review of every pull request.
+- Tests: the tests written for the defects found by the reviews before 1.0 are with the tests of their subject, instead
+  of in a folder per review, and a test checks that every test the documentation names exists. Eight hand-written
+  failing or silent stores are replaced by `FaultyStore`, which can now also stop answering until released.
 
 ## 1.0.0-rc.1 - 2026-11-11
 

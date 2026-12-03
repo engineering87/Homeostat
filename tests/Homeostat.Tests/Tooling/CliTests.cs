@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using Homeostat.Cli;
 using Homeostat.Signals;
 using Microsoft.AspNetCore.Builder;
@@ -167,4 +169,43 @@ public class CliTests
     [InlineData("00:45:00", "00:45:00")]
     public void Durations_are_converted_for_the_pause_endpoint(string input, string expected)
         => Assert.Equal(expected, Durations.ToHms(input));
+
+    [Theory]
+    [InlineData("The Homeostat store did not answer in time; the change may still be applied. Check GET /status before trying again.")]
+    [InlineData("The Homeostat store is unavailable; nothing was changed (GET /status shows the error).")]
+    public async Task The_cli_shows_the_detail_of_a_problem_answer_and_fails(string detail)
+    {
+        var body = JsonSerializer.Serialize(new { type = "https://tools.ietf.org/html/rfc9110#section-15.6.4", title = "Service Unavailable", status = 503, detail });
+        using var handler = new FixedHandler(HttpStatusCode.ServiceUnavailable, body, "application/problem+json");
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var code = await HomeostatCli.InvokeAsync(["approve", "abc", "--url", "https://weather-api.internal"], output, error, handler);
+
+        Assert.Equal(HomeostatCli.Failed, code);
+        Assert.Contains("503", error.ToString());
+        Assert.Contains(detail, error.ToString());
+    }
+
+    [Fact]
+    public void The_cli_reads_problem_details_strings_and_ignores_other_bodies()
+    {
+        Assert.Equal("was not made", Client.Detail("""{"title":"Service Unavailable","detail":"was not made"}"""));
+        Assert.Equal("Service Unavailable", Client.Detail("""{"title":"Service Unavailable"}"""));
+        Assert.Equal("'for' must be positive.", Client.Detail("\"'for' must be positive.\""));
+        Assert.Equal("a b", Client.Detail("\"a\\rb\""));   // control characters never reach the terminal
+        Assert.Null(Client.Detail(string.Empty));
+        Assert.Null(Client.Detail("<html>Bad gateway</html>"));
+        Assert.Equal(503, Client.Detail(JsonSerializer.Serialize(new string('x', 2000)))!.Length);
+    }
+
+    private sealed class FixedHandler(HttpStatusCode status, string body, string mediaType) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(status)
+            {
+                RequestMessage = request,
+                Content = new StringContent(body, System.Text.Encoding.UTF8, mediaType),
+            });
+    }
 }

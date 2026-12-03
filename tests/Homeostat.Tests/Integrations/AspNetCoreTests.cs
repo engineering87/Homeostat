@@ -155,7 +155,7 @@ public class AspNetCoreTests
     public async Task Changes_that_would_let_Homeostat_act_answer_503_when_the_store_is_unavailable_and_safe_ones_apply_here()
     {
         var (app, client) = await StartAsync(h => h
-            .UseStore(_ => new BrokenStore())
+            .UseStore(_ => new FaultyStore().FailAll())
             .AddCondition("feed-down", c => c.ForSource("feed")));
         await using var _ = app;
         using var __ = client;
@@ -190,7 +190,7 @@ public class AspNetCoreTests
     public async Task Status_survives_an_unavailable_store()
     {
         var (app, client) = await StartAsync(h => h
-            .UseStore(_ => new BrokenStore())
+            .UseStore(_ => new FaultyStore().FailAll())
             .AddCondition("feed-down", c => c.ForSource("feed")));
         await using var _ = app;
         using var __ = client;
@@ -201,45 +201,6 @@ public class AspNetCoreTests
         Assert.False(status.GetProperty("storeError").GetString()!.Contains("store down", StringComparison.Ordinal));
         Assert.Equal(JsonValueKind.Null, status.GetProperty("budget").ValueKind);
         Assert.Single(status.GetProperty("conditions").EnumerateArray().ToList());
-    }
-
-    private sealed class BrokenStore : Homeostat.Persistence.IHomeostatStore
-    {
-        public ValueTask<bool> TryConsumeGroupBudgetAsync(string group, DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<int> GetGroupBudgetUsedAsync(string group, DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TrySetGroupPauseAsync(string group, Homeostat.Persistence.PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => throw Down;
-
-        private static InvalidOperationException Down => new("store down");
-
-        public ValueTask<Homeostat.Persistence.PlanState> GetPlanStateAsync(string key, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<Homeostat.Persistence.PlanState> UpdatePlanStateAsync(string key, Homeostat.Persistence.PlanStateUpdate update, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TryConsumeBudgetAsync(DateTimeOffset now, int limit, TimeSpan window, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<int> GetBudgetUsedAsync(DateTimeOffset now, TimeSpan window, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask AppendRunAsync(Homeostat.Persistence.HealingRunRecord run, int maxRuns, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<IReadOnlyList<Homeostat.Persistence.HealingRunRecord>> GetRecentRunsAsync(int maxRuns, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<Homeostat.Persistence.ControlState> GetControlStateAsync(CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TrySetPauseAsync(Homeostat.Persistence.PauseState? pause, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TrySetSwitchAsync(string name, Homeostat.Persistence.SwitchState? state, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TryClaimSwitchAsync(Homeostat.Persistence.SwitchState state, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TryReleaseSwitchAsync(string name, string condition, string? instance, DateTimeOffset decidedAt, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask AddApprovalAsync(Homeostat.Persistence.ApprovalRecord approval, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask<bool> TryResolveApprovalAsync(string id, Homeostat.Healing.ApprovalStatus status, string? resolvedBy, CancellationToken cancellationToken = default) => throw Down;
-
-        public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) => throw Down;
     }
 
     [Fact]
@@ -298,5 +259,30 @@ public class AspNetCoreTests
         var entry = (await health.CheckHealthAsync()).Entries["homeostat"];
         Assert.Contains("active: feed-down", entry.Description);
         Assert.Equal(new[] { "feed-down" }, (string[])entry.Data["active_conditions"]);
+    }
+
+    [Fact]
+    public void A_route_passed_as_the_policy_is_refused_at_map_time()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddHomeostat();
+        var app = builder.Build();
+
+        foreach (var map in new Action[]
+        {
+            () => app.MapHomeostatControl("/ops"),
+            () => app.MapHomeostatStatus("/ops"),
+            () => app.MapHomeostatDashboard("/ops"),
+            () => app.MapHomeostatAlerts("/ops"),
+        })
+        {
+            var error = Assert.Throws<ArgumentException>(map);
+            Assert.Contains("looks like a route prefix", error.Message);
+            Assert.Contains("prefix: \"/ops\"", error.Message);
+        }
+
+        // The policy by position and the prefix by name still map.
+        app.MapHomeostatControl("operations", prefix: "/ops");
+        app.MapHomeostatAlerts("monitoring", prefix: "/ops/alerts");
     }
 }

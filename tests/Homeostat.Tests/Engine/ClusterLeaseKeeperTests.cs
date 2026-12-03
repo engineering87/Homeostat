@@ -109,6 +109,28 @@ public class ClusterLeaseKeeperTests
     }
 
     [Fact]
+    public async Task A_lease_that_arrives_after_the_wait_for_it_is_released_at_once()
+    {
+        const string Unavailable = "Condition feed-down: the coordinator is unavailable; not starting the cluster plan.";
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var coordinator = new ScriptedCoordinator { Answer = answer.Task };
+        var logs = new TestLogs();
+        await using var host = await StartAsync(coordinator, logs);
+
+        // The request hangs past its timeout (10 s, real time): the plan does not start, failing closed.
+        host.Publish(Source, SignalSeverity.Unhealthy);
+        await Task.Delay(Engine.SharedControl.WriteTimeout);
+        await PollyControlTests.WaitUntilAsync(() => logs.Contains(LogLevel.Error, Unavailable));
+
+        // The lease is granted afterwards: kept, its renewal would keep every other instance from running the plan.
+        answer.SetResult();
+        await PollyControlTests.WaitUntilAsync(() => coordinator.Released == 1);
+        Assert.Equal(1, coordinator.Acquired);
+        Assert.Equal(0, _executed);
+        Assert.Empty(host.CompletedRuns);
+    }
+
+    [Fact]
     public async Task When_the_plan_state_cannot_be_saved_the_lease_is_kept_for_the_cooldown()
     {
         var coordinator = new ScriptedCoordinator();

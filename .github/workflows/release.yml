@@ -10,7 +10,8 @@ name: Release
 # nuget.org profile name of the policy owner). Optional: NUGET_SIGNING_CERTIFICATE
 # (a code signing certificate as base64 PFX, registered on nuget.org) and NUGET_SIGNING_PASSWORD sign the packages.
 # Every release carries an SBOM (SPDX) and a build provenance attestation for each package, also attached to the
-# release as homeostat-<version>.intoto.jsonl: see SECURITY.md.
+# release as homeostat-<version>.intoto.jsonl: see SECURITY.md. Once nuget.org has indexed the packages, the verify job
+# installs them as a user would.
 
 on:
   push:
@@ -27,6 +28,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     environment: nuget
+    outputs:
+      packages: ${{ steps.packages.outputs.ids }}
     permissions:
       contents: write      # the GitHub release
       id-token: write      # signing the provenance attestations and the nuget.org trusted publishing login
@@ -105,6 +108,19 @@ jobs:
 
       - name: Pack
         run: dotnet pack Homeostat.slnx --configuration Release --no-build -p:HomeostatVersion=$VERSION --output artifacts
+
+      - name: Package list
+        # Every package as id/version, for the check on nuget.org after the release. Read from each .nuspec: preview
+        # packages have versions of their own (1.0.0-preview.0.rc.2 next to 1.0.0-rc.2).
+        id: packages
+        run: |
+          ids=$(for package in artifacts/*.nupkg; do
+            nuspec=$(unzip -p "$package" '*.nuspec')
+            id=$(echo "$nuspec" | grep -oPm1 '(?<=<id>)[^<]+')
+            version=$(echo "$nuspec" | grep -oPm1 '(?<=<version>)[^<]+')
+            echo "$id/$version"
+          done | tr '\n' ' ')
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
 
       - name: Sign packages
         # Only when a certificate is configured; nuget.org then also checks the signature against the certificate
@@ -185,3 +201,46 @@ jobs:
             if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
             gh release create "$GITHUB_REF_NAME" artifacts/* --title "Homeostat $VERSION" --notes-file "$NOTES" $prerelease
           fi
+
+  verify:
+    # Installs the release as a user would, once nuget.org has indexed it: every package is there, and a project from
+    # each template builds against nuget.org alone. A release published broken is found here, not by a user.
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Wait for nuget.org
+        # Indexing usually takes a few minutes, sometimes much longer: wait up to an hour.
+        env:
+          PACKAGES: ${{ needs.release.outputs.packages }}
+        run: |
+          for package in $PACKAGES; do
+            id="${package%%/*}"
+            version="${package#*/}"
+            lower_id=$(echo "$id" | tr '[:upper:]' '[:lower:]')
+            lower_version=$(echo "$version" | tr '[:upper:]' '[:lower:]')
+            url="https://api.nuget.org/v3-flatcontainer/$lower_id/$lower_version/$lower_id.$lower_version.nupkg"
+            until curl --silent --fail --head --output /dev/null "$url"; do
+              if (( SECONDS > 3600 )); then
+                echo "::error::$id $version is not on nuget.org after an hour."
+                exit 1
+              fi
+              sleep 60
+            done
+            echo "$id $version is on nuget.org."
+          done
+
+      - name: Create and build each template from nuget.org
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dotnet new install "Homeostat.Templates::$version"
+          for template in homeostat-webapi homeostat-worker; do
+            project="$RUNNER_TEMP/$template"
+            dotnet new "$template" --name SmokeApp --output "$project"
+            dotnet build "$project" --configuration Release -warnaserror
+          done

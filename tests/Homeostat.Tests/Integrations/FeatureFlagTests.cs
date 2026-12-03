@@ -2,6 +2,7 @@ using Homeostat.FeatureManagement;
 using Homeostat.OpenFeature;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 using OpenFeature;
 using OpenFeature.Constant;
@@ -110,5 +111,104 @@ public class FeatureFlagTests
 
         var payload = await changed.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(["shed-forecast-maps"], payload!.FlagsChanged!);
+    }
+
+    [Fact]
+    public async Task OpenFeature_change_events_announce_every_switch_turned_on_back_to_back()
+    {
+        var services = new ServiceCollection().AddLogging();
+        services.AddHomeostat();
+        await using var provider = services.BuildServiceProvider();
+        var switches = provider.GetRequiredService<IHomeostatSwitches>();
+        var domain = $"homeostat-{Guid.NewGuid():N}";
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Api.Instance.SetProviderAsync(domain, new HomeostatSwitchProvider(switches));
+        var client = Api.Instance.GetClient(domain);
+        client.AddHandler(ProviderEventTypes.ProviderConfigurationChanged, payload =>
+        {
+            lock (seen)
+            {
+                seen.UnionWith(payload?.FlagsChanged ?? []);
+                if (seen.Contains("shed-forecast-maps") && seen.Contains("serve-cached-forecast"))
+                {
+                    both.TrySetResult();
+                }
+            }
+        });
+
+        // Back to back: the SDK's event channel holds one event, so the second change arrives while the first is unread.
+        switches.TurnOn("shed-forecast-maps");
+        switches.TurnOn("serve-cached-forecast");
+
+        await both.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task OpenFeature_provider_initialized_again_after_a_shutdown_announces_changes()
+    {
+        var services = new ServiceCollection().AddLogging();
+        services.AddHomeostat();
+        await using var provider = services.BuildServiceProvider();
+        var switches = provider.GetRequiredService<IHomeostatSwitches>();
+        var homeostat = new HomeostatSwitchProvider(switches);
+
+        await homeostat.InitializeAsync(EvaluationContext.Empty);
+        switches.TurnOn("shed-forecast-maps");
+        switches.TurnOn("serve-cached-forecast");   // the pump waits: nothing reads the channel yet
+        await homeostat.ShutdownAsync();
+        await homeostat.InitializeAsync(EvaluationContext.Empty);
+
+        var reader = homeostat.GetEventChannel().Reader;
+        var first = (ProviderEventPayload)await reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(["shed-forecast-maps"], first.FlagsChanged!);
+
+        // A change after the restart is announced, even if it arrived while the stopped pump was still winding down.
+        switches.TurnOn("reports-read-only");
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var announced = new List<string>();
+        while (!announced.Contains("reports-read-only") && DateTime.UtcNow < deadline)
+        {
+            var next = (ProviderEventPayload)await reader.ReadAsync().AsTask().WaitAsync(deadline - DateTime.UtcNow);
+            announced.AddRange(next.FlagsChanged ?? []);
+        }
+
+        Assert.Contains("reports-read-only", announced);
+        await homeostat.ShutdownAsync();
+    }
+
+    private sealed class CollectingLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Messages.Add(formatter(state, exception));
+    }
+
+    [Fact]
+    public async Task Invalid_switch_filter_parameters_are_warned_about_once_per_feature()
+    {
+        var logger = new CollectingLogger<HomeostatSwitchFilter>();
+        var services = new ServiceCollection().AddLogging();
+        services.AddHomeostat();
+        await using var provider = services.BuildServiceProvider();
+        var filter = new HomeostatSwitchFilter(provider.GetRequiredService<IHomeostatSwitches>(), logger);
+        var missing = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        var wrong = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Switch"] = "s", ["EnabledWhen"] = "Sometimes" }).Build();
+
+        foreach (var (feature, parameters) in new[] { ("ForecastMaps", missing), ("ForecastMaps", missing), ("RadarLoop", wrong), ("RadarLoop", wrong) })
+        {
+            Assert.True(await filter.EvaluateAsync(new Microsoft.FeatureManagement.FeatureFilterEvaluationContext { FeatureName = feature, Parameters = parameters }));
+        }
+
+        Assert.Equal(2, logger.Messages.Count);
+        Assert.Contains(logger.Messages, m => m.Contains("ForecastMaps", StringComparison.Ordinal) && m.Contains("'Switch'", StringComparison.Ordinal));
+        Assert.Contains(logger.Messages, m => m.Contains("RadarLoop", StringComparison.Ordinal) && m.Contains("Sometimes", StringComparison.Ordinal));
     }
 }
