@@ -54,7 +54,8 @@ to discuss priorities.
 - [x] `RestartableBackgroundService`: safe restarts of stuck or crashed workers, with `AddBackgroundServiceSignals`
 - [x] Interactive approvals in Microsoft Teams, through an outgoing webhook (`MapHomeostatTeamsCommands`)
 - [ ] Approvals from incident tools
-- [ ] Documentation site; Aspire and Kubernetes samples
+- [x] Documentation site, with the API reference
+- [ ] Aspire and Kubernetes samples
 - [x] Persisted condition history (`GetConditionHistoryAsync`, `GET /homeostat/history`, `homeostat history`, dashboard)
 
 ## Wave 4: cloud and orchestrators (separate packages, approval on by default)
@@ -85,7 +86,7 @@ to discuss priorities.
 - [x] Adoption: starter presets (`AddWebApiDefaults`, `AddWorkerDefaults`) with observe-only conditions for the usual problems
 - [x] Trusted publishing to nuget.org: short-lived keys from the release workflow's identity, no stored API key
 - [x] [Stable and preview packages](versioning.md#stable-and-preview-packages): gRPC, Entity Framework Core, caching, feature flag, Azure and Aspire packages ship with a `-preview` suffix until they are proven in production
-- [ ] Package validation baseline set to the first stable version, once it is published
+- [ ] Package validation baseline set to the first published version (1.0.0-rc.2), once it is on NuGet
 - [ ] .NET Foundation application
 
 ## Out of scope

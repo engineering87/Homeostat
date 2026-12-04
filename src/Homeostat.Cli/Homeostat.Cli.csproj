@@ -11,6 +11,13 @@
     <PackageTags>$(PackageTags);cli;dotnet-tool</PackageTags>
     <!-- A tool is not a library: no public API to validate. -->
     <EnablePackageValidation>false</EnablePackageValidation>
+    <!-- Runs on a newer .NET as well, when .NET 10 is not installed. -->
+    <RollForward>Major</RollForward>
+    <!--
+      No symbol package: a tool package already contains its .pdb files, and those of Homeostat and Homeostat.Testing
+      are in their own symbol packages, which nuget.org's symbol server would see twice.
+    -->
+    <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
 
   <ItemGroup>

@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- The analyzers reach an application that installs only an integration package (`Homeostat.AspNetCore`,
+  `Homeostat.Redis`...): the integration packages depended on `Homeostat` without its analyzers, NuGet's default.
+- The `homeostat` tool runs on a newer .NET when .NET 10 is not installed, and has no symbol package of its own: its
+  `.pdb` files are in the tool package, and those of `Homeostat` and `Homeostat.Testing` in their own symbol packages.
+- Package validation of the preview packages against a release candidate (a baseline such as `1.0.0-rc.2`) compares
+  with their own version of it (`1.0.0-preview.0.rc.2`), not with a version they never had.
+- Documentation: the documentation map lists the Security practices page, the roadmap shows the documentation site as
+  done, and the docs agree that package validation starts from 1.0.0-rc.2.
+
 ### Build
 
 - Every project records the packages it restores, transitive ones included, with their content hash in a

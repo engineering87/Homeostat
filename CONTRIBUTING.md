@@ -228,9 +228,9 @@ so no API key is stored. Set it up once:
   publish a package named `Homeostat.*` and the packages show as verified. The reservation is asked for by email and
   can take a few days, and it needs the account that owns the packages: ask for it right after the first release.
 
-After the first release, set `PackageValidationBaselineVersion` in `Directory.Build.props` to the latest
-published version (for example `1.0.0`; preview packages compare with `1.0.0-preview.1` by themselves), so that
-accidental breaking changes fail the build. A package added after that release has no baseline yet: set
+After each release, set `PackageValidationBaselineVersion` in `Directory.Build.props` to the version just published
+(the first is `1.0.0-rc.2`; preview packages compare with their own version of it, `1.0.0-preview.0.rc.2`, or
+`1.0.0-preview.1` for a baseline `1.0.0`, by themselves), so that accidental breaking changes fail the build. A package added after that release has no baseline yet: set
 `<EnablePackageValidation>false</EnablePackageValidation>` in its project until it has been published once.
 
 Notes for dependencies:
