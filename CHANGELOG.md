@@ -6,13 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [1.0.0-rc.2] - 2026-12-03
+## [1.0.0-rc.2] - 2026-12-04
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
 ships for the first time with this version. The public API is the one of 1.0.0-rc.1, plus
-`HomeostatTestHost.WaitForIdleAsync`.
+`HomeostatTestHost.WaitForIdleAsync` and two platform actions, `RollbackDeployment` and `RollbackAppServiceSwap`.
 
 ### Added
+
+- `RollbackDeployment(deployment, releasedWithin)` (`Homeostat.Kubernetes`): rolls a deployment back to its previous
+  version, like `kubectl rollout undo`, for a problem a release has just brought. The previous version is the newest
+  earlier pod template that differs by more than a restart. The step refuses when the current version is older than
+  `releasedWithin` (1 hour by default), when the deployment has already been rolled back (a rollback never rolls
+  forward), when it is paused or has no earlier version, and when it changes while being read. Needs `get` and `patch`
+  on `deployments` and `list` on `replicasets`; the CI job on a kind cluster checks it with the documented Role.
+- `RollbackAppServiceSwap(slotId, swappedWithin)` (`Homeostat.Azure`): swaps an App Service slot with production again,
+  to undo a release deployed by a slot swap. It refuses when the app's last swap did not involve the slot or is older
+  than `swappedWithin`, and when Homeostat has already swapped the slot back within that time (recorded in the store).
+- [Rolling out to production](docs/production-rollout.md): the stages from observation to automatic steps, what to
+  measure in each and when to move on, and how to take Homeostat out; an issue form for field reports.
+- [Why Homeostat](docs/why-homeostat.md#scope-one-application) states the scope: one application and the platform
+  resources it may act on, not the correlation of causes across services.
 
 - `HomeostatTestHost.WaitForIdleAsync`: waits until the background work has ended (healing runs, the read-back of the
   store after a change), so a test can arrange an order of events without work started earlier running behind its back.
@@ -52,6 +66,14 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 - The `Homeostat.Cli` package carries the license notices of the libraries it ships (a .NET tool contains them):
   `THIRD-PARTY-NOTICES.txt`, and the notices of the .NET libraries as published with them. A test checks that the file
   names exactly the libraries the tool ships.
+- The analyzers reach an application that installs only an integration package (`Homeostat.AspNetCore`,
+  `Homeostat.Redis`...): the integration packages depended on `Homeostat` without its analyzers, NuGet's default.
+- The `homeostat` tool runs on a newer .NET when .NET 10 is not installed, and has no symbol package of its own: its
+  `.pdb` files are in the tool package, and those of `Homeostat` and `Homeostat.Testing` in their own symbol packages.
+- Package validation of the preview packages against a release candidate (a baseline such as `1.0.0-rc.2`) compares
+  with their own version of it (`1.0.0-preview.0.rc.2`), not with a version they never had.
+- Documentation: the documentation map lists the Security practices page, the roadmap shows the documentation site as
+  done, and the docs agree that package validation starts from 1.0.0-rc.2.
 
 ### Security
 
@@ -94,6 +116,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   the warning, which is logged off the refresh that wrote the change, as its twin test for the pause already did.
 - The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
   fail on a busy machine.
+- Two more tests no longer fail at random on a busy machine: the memory growth test never sets the simulated clock back
+  (the test host moves it on its own), and the condition history tests wait for the event the engine records just after
+  the condition shows as active.
 - Tests of the last two cluster edge cases that mutants showed were not covered: a cluster lease granted after
   Homeostat stopped waiting for it is released at once, and the end of a `HoldAtMost` leaves alone a claim of the switch
   made since by other means.
@@ -103,6 +128,10 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 - Tests: the tests written for the defects found by the reviews before 1.0 are with the tests of their subject, instead
   of in a folder per review, and a test checks that every test the documentation names exists. Eight hand-written
   failing or silent stores are replaced by `FaultyStore`, which can now also stop answering until released.
+- Every project records the packages it restores, transitive ones included, with their content hash in a
+  `packages.lock.json`, and CI restores in locked mode: a package that differs in version or content fails the build.
+  The version of the trimming and AOT analyzers is fixed in `Directory.Packages.props` instead of following the SDK, so
+  the lock files do not change with every SDK patch.
 
 ## 1.0.0-rc.1 - 2026-11-11
 

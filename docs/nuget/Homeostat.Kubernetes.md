@@ -1,6 +1,6 @@
 # Homeostat.Kubernetes
 
-Kubernetes actions for Homeostat: restart the application's own pod, rollout restart and scale a deployment, cordon the node. It talks to the API server directly with the pod's service account (no client SDK), and every action requires a person's approval by default.
+Kubernetes actions for Homeostat: restart the application's own pod, rollout restart, roll back and scale a deployment, cordon the node. It talks to the API server directly with the pod's service account (no client SDK), and every action requires a person's approval by default.
 
 ## Install
 

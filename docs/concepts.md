@@ -167,6 +167,7 @@ that application through the shared store, and sees other services only through 
 checks, its HTTP and gRPC clients, alerts from your monitoring). Decisions that need a view of the whole system, such
 as rebalancing a cluster or moving traffic between regions, stay with the platform and the orchestrator; Homeostat can
 take part through its [Kubernetes and Azure actions](cloud.md) and through switches, but does not replace that level.
+[Scope: one application](why-homeostat.md#scope-one-application) lists what to use alongside it.
 
 ## Vocabulary
 

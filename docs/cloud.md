@@ -8,8 +8,8 @@ only for plans you have rehearsed (dry-run, [chaos](integrations.md#validate-pla
 | Need | Package | Stability | Action |
 |---|---|---|---|
 | Restart this process | `Homeostat` | Stable | `RestartApplication()` |
-| Restart this pod, rollout restart, scale, cordon | `Homeostat.Kubernetes` | Stable | `RestartPod()`, `RolloutRestart()`, `ScaleDeployment()`, `CordonNode()` |
-| Restart App Service or a VM, Front Door failover, any ARM operation | `Homeostat.Azure` | Preview | `RestartAppService()`, `RestartVirtualMachine()`, `DisableFrontDoorOrigin()`, `AzureResourceManager()` |
+| Restart this pod, rollout restart, roll back a release, scale, cordon | `Homeostat.Kubernetes` | Stable | `RestartPod()`, `RolloutRestart()`, `RollbackDeployment()`, `ScaleDeployment()`, `CordonNode()` |
+| Restart App Service or a VM, swap a release back, Front Door failover, any ARM operation | `Homeostat.Azure` | Preview | `RestartAppService()`, `RollbackAppServiceSwap()`, `RestartVirtualMachine()`, `DisableFrontDoorOrigin()`, `AzureResourceManager()` |
 
 Both platform packages call the platform's REST API directly, with no client SDK: no extra dependencies, and the
 requests are the documented ones. Their HTTP clients do not log request URLs.
@@ -94,9 +94,9 @@ public sealed class RecycleWorkerProcessAction(SupervisorClient supervisor) : IH
 dotnet add package Homeostat.Kubernetes --prerelease
 ```
 
-`Homeostat.Kubernetes` adds steps that restart this pod, restart or scale a deployment, and cordon the node, through
-the Kubernetes API with the pod's service account. `UseKubernetes()` configures the connection; inside a pod the
-defaults work.
+`Homeostat.Kubernetes` adds steps that restart this pod, restart, roll back or scale a deployment, and cordon the
+node, through the Kubernetes API with the pod's service account. `UseKubernetes()` configures the connection; inside a
+pod the defaults work.
 
 ```csharp
 builder.Services.AddHomeostat(h => h
@@ -107,15 +107,22 @@ builder.Services.AddHomeostat(h => h
         .Heal(p => p
             .ScaleDeployment("weather-api", by: 2, maximum: 10)           // more replicas, with approval
             .OncePerCluster()))                                           // one instance acts for the cluster
+    .AddCondition("release-broken", c => c
+        .ForSource("http-server:errors")
+        .SustainedFor(TimeSpan.FromMinutes(3))
+        .Heal(p => p
+            .RollbackDeployment("weather-api")                            // back to the previous version, if recent
+            .OncePerCluster()))
     .AddCondition("pod-degraded", c => c
         .ForSource("threadpool")
         .SustainedFor(TimeSpan.FromMinutes(2))
         .Heal(p => p.RestartPod())));                                     // this pod, with approval; ends the run
 ```
 
-> **Cluster-wide steps need `OncePerCluster()`.** `RolloutRestart` and `ScaleDeployment` act on a deployment, not on
-> the instance that runs the plan. With the default scope every instance that sees the condition runs the plan, so a
-> condition active on N replicas restarts the deployment N times, or scales it N times (up to `maximum`). Put these
+> **Cluster-wide steps need `OncePerCluster()`.** `RolloutRestart`, `RollbackDeployment` and `ScaleDeployment` act on a
+> deployment, not on the instance that runs the plan. With the default scope every instance that sees the condition
+> runs the plan, so a condition active on N replicas restarts the deployment N times, or scales it N times (up to
+> `maximum`). Put these
 > steps in a plan marked `OncePerCluster()`, with a shared store and coordinator (for example `Homeostat.Redis`).
 > `RestartPod` and `CordonNode` act on the instance's own pod and node, and belong in per-instance plans.
 
@@ -123,6 +130,7 @@ builder.Services.AddHomeostat(h => h
 |---|---|---|
 | `RestartPod(gracePeriod, requireApproval, limits)` | `GET` the pod, then `POST pods/{this pod}/eviction` with a grace period (30 s by default, in whole seconds, at least 1 s, for example `RestartPod(gracePeriod: TimeSpan.FromSeconds(15))`); the controller starts a new pod. An eviction, so PodDisruptionBudgets apply: replicas restarting together never take the workload down at once (the step fails when the budget allows no disruption). Refused for a pod without a controller, and by the restart limits | `get` on `pods`, `create` on `pods/eviction` |
 | `RolloutRestart(deployment)` | `PATCH deployments/{name}` with the `kubectl.kubernetes.io/restartedAt` annotation, like `kubectl rollout restart` | `patch` on `deployments` |
+| `RollbackDeployment(deployment, releasedWithin)` | `GET` the deployment and `GET replicasets` (its own, by owner), then a JSON `PATCH` of `deployments/{name}` that puts back the pod template of the previous version, like `kubectl rollout undo`, conditional on the version read (`test` on `resourceVersion`). The previous version is the newest earlier revision with another pod template: a rollout restart is not a version. Refused, so the plan escalates, when the current version was released more than `releasedWithin` ago (1 hour by default, from the creation of its first ReplicaSet), when the previous version is newer than the current one (the deployment was already rolled back: a rollback never rolls forward), when the deployment is paused, when no earlier version is left (`revisionHistoryLimit`), and when the deployment changed meanwhile | `get`, `patch` on `deployments`, `list` on `replicasets` |
 | `ScaleDeployment(deployment, by, maximum, minimum)` | `GET` and `PATCH deployments/{name}/scale`, only in the direction of `by`, within `minimum` (1 by default) and `maximum`. The step fails when the deployment is already at or beyond the limit, so the plan escalates (a deployment already above `maximum` is not scaled in). The update is conditional on the read version: on a concurrent change (`409`, frequent while a rollout is in progress) it reads again and decides again, up to 4 attempts, then the step fails | `get`, `patch` on `deployments/scale` |
 | `CordonNode()` | `GET`, then `PATCH nodes/{this node}` `spec.unschedulable: true` (new pods go elsewhere; running pods stay). A node already cordoned is left alone, and the step fails | `get`, `patch` on `nodes` (ClusterRole) |
 
@@ -132,6 +140,11 @@ Steps that take `requireApproval` (`true` by default) use `DefaultApprovalTimeou
 `UndoWithUncordon()` after `CordonNode()` makes the node schedulable again when cordoning did not help. With a
 HorizontalPodAutoscaler, change the autoscaler's bounds instead of the deployment: the autoscaler would undo the
 change.
+
+`RollbackDeployment` is meant for problems a release brings: errors or latency that start with it. A deployment managed
+by a GitOps tool (Argo CD, Flux) is set back to the version in Git at its next sync, so for the rollback to last,
+roll back in Git too, or let the tool do it. The step does not wait for the rollout: verification judges whether the
+condition clears.
 
 `ScaleDeployment` is not reverted when the condition clears: the extra replicas cost money but do not degrade the
 application, and scaling in at the wrong moment could. Scale in with a condition of its own (for example a low load
@@ -194,7 +207,10 @@ rules:
   - apiGroups: [apps]
     resources: [deployments]
     resourceNames: [weather-api]
-    verbs: [patch]                      # RolloutRestart
+    verbs: [get, patch]                 # RolloutRestart (patch), RollbackDeployment (get, patch)
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [list]                       # RollbackDeployment
   - apiGroups: [apps]
     resources: [deployments/scale]
     resourceNames: [weather-api]
@@ -215,6 +231,8 @@ message, with a hint about the missing permission.
 >
 > - `patch` on a deployment allows rewriting its pod template (image, service account): scope it with
 >   `resourceNames`, as above, and prefer `ScaleDeployment` (only `deployments/scale`) when it is enough.
+> - `list` on `replicasets` (for `RollbackDeployment`) covers every ReplicaSet of the namespace, and so the pod
+>   templates of every deployment, environment variables included: keep secrets in Secrets, not in literal values.
 > - `create` on `pods/eviction` covers every pod of the namespace; Kubernetes cannot restrict it to the pod itself.
 >   Evictions respect PodDisruptionBudgets: define one for the workload.
 > - `CordonNode` needs a ClusterRole with `get` and `patch` on `nodes`, which also allows changing labels and taints
@@ -227,8 +245,9 @@ message, with a hint about the missing permission.
 dotnet add package Homeostat.Azure --prerelease
 ```
 
-`Homeostat.Azure` is a preview package. It adds steps that restart an App Service app or a virtual machine, take a
-Front Door origin out of rotation, or send any Azure Resource Manager request. `UseAzure` configures how it gets a
+`Homeostat.Azure` is a preview package. It adds steps that restart an App Service app or a virtual machine, swap a
+release deployed through a slot back, take a Front Door origin out of rotation, or send any Azure Resource Manager
+request. `UseAzure` configures how it gets a
 Resource Manager token.
 
 ```csharp
@@ -252,6 +271,7 @@ builder.Services.AddHomeostat(h => h
 | Action | Resource Manager call | Role |
 |---|---|---|
 | `RestartAppService(siteId, softRestart)` | `POST {site or slot}/restart`; `softRestart` (`false` by default) applies the settings and restarts only if needed | Website Contributor |
+| `RollbackAppServiceSwap(slotId, swappedWithin)` | `GET` the app and the slot, then `POST {app}/slotsswap` with `targetSlot` the slot (`preserveVnet: true`): after a release deployed by swapping the slot into production, the previous version runs in the slot, and the swap puts it back (asynchronous). Refused, so the plan escalates, when the last swap (`slotSwapStatus`) did not involve the slot or was more than `swappedWithin` ago (1 hour by default), and when Homeostat has already swapped the slot back within that time: the swap is recorded in the store first, so a second run cannot bring the release back | Website Contributor (`Microsoft.Web/sites/read`, `Microsoft.Web/sites/slotsswap/action`) |
 | `RestartVirtualMachine(vmId)` | `POST {vm}/restart` (asynchronous) | Virtual Machine Contributor |
 | `DisableFrontDoorOrigin(originId)` | `GET` the origin and its group, then `PATCH {origin}` `enabledState: Disabled`; enabled again if it did not help. Refused when the origin is already disabled or is the last enabled one of its group. The group is read again after the change: if no other origin is enabled any more (another plan or a person disabled them meanwhile), the origin is enabled again and the step fails. If the change or that read fails (a timeout, a throttled or failed request), the origin is enabled again too, best effort, and the step fails with the original error: a step that fails is not undone, so the origin would otherwise stay out of rotation | CDN Profile Contributor |
 | `AzureResourceManager(name, method, resourceId, action, apiVersion, body)` | Any operation | As required |
@@ -277,6 +297,9 @@ Notes:
   which carries the `StatusCode` and the Resource Manager error.
 - Azure Key Vault secrets loaded with the configuration provider are refreshed with the built-in
   `ReloadConfiguration()` action, for example after a rotation that broke a connection.
+- `RollbackAppServiceSwap` keeps its record of the swap in the store: with the in-memory store a restart forgets it, so
+  use a file or Redis store (plans marked `OncePerCluster()` need a shared one anyway). It undoes releases deployed by
+  a slot swap only; a release deployed straight to production has no previous version to swap back.
 - Scaling an App Service plan is not included: the Resource Manager update operation does not change the plan's
   capacity, and the full update would rewrite the plan. Use autoscale rules, or `AzureResourceManager` with an
   operation you have verified.

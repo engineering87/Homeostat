@@ -15,6 +15,13 @@
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <!--
+      No lock file: published for one runtime (-r linux-x64), its restore adds runtime packages that a restore of the
+      solution, for no runtime, does not have, so one lock file cannot match both. It ships nothing, and the packages it
+      uses come through the projects it references, which have their lock files.
+    -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
   </PropertyGroup>
 
   <ItemGroup>

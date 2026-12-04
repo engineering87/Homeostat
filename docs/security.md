@@ -129,6 +129,8 @@ the least that the plans need.
 - Use a `Role` (namespace-scoped), with only the verbs of the actions you use, and `resourceNames` for deployments.
 - Prefer `ScaleDeployment` (`deployments/scale`) to `RolloutRestart` when it is enough: `patch` on `deployments`
   allows rewriting the pod template.
+- `list` on `replicasets` (`RollbackDeployment`) shows the pod templates of every deployment of the namespace: keep
+  secrets in Secrets, not in literal environment values.
 - `create` on `pods/eviction` covers every pod of the namespace: run the application in its own namespace (evictions still respect PodDisruptionBudgets).
 - `CordonNode` needs a `ClusterRole` on `nodes`; grant it only if you use it, with an admission policy that limits the
   change to `spec.unschedulable`.
@@ -140,7 +142,7 @@ The full role is in [Cloud and orchestrators](cloud.md#permissions).
 - Give the managed identity a role assignment **scoped to the resource** the action targets (the App Service site,
   the virtual machine, the Front Door profile), not to the resource group or subscription.
 - Use the narrowest built-in role: Website Contributor, Virtual Machine Contributor, CDN Profile Contributor; or a
-  custom role with only the actions (`Microsoft.Web/sites/restart/action`, ...) that the plans call.
+  custom role with only the actions (`Microsoft.Web/sites/restart/action`, `Microsoft.Web/sites/slotsswap/action`, ...) that the plans call.
 - `AzureResourceManager` can call any operation the identity is allowed: review each one, and keep
   `requireApproval: true`.
 

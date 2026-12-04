@@ -45,7 +45,9 @@ builder.Services.AddHomeostat(h => h
         .Heal(p => p
             .CompactMemoryCache()
             .RolloutRestart("weather-api")
-            .RestartAppService("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/smoke/providers/Microsoft.Web/sites/weather-api")))
+            .RollbackDeployment("weather-api")
+            .RestartAppService("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/smoke/providers/Microsoft.Web/sites/weather-api")
+            .RollbackAppServiceSwap("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/smoke/providers/Microsoft.Web/sites/weather-api/slots/staging")))
     .UseKubernetes(o =>
     {
         o.ApiServer = new Uri("https://kubernetes.invalid");

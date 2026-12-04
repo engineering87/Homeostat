@@ -226,4 +226,5 @@ list of conditions and how to change them is in [Detectors](detectors.md#starter
 - [Notifications and audit](notifications.md): tell the team, keep a record.
 - [Recipes](recipes.md): more scenarios, ready to adapt.
 - [Security](security.md): before turning dry-run off in production.
+- [Rolling out to production](production-rollout.md): the stages from observing to acting on its own.
 - [FAQ & troubleshooting](faq.md): if something did not happen the way you expected.

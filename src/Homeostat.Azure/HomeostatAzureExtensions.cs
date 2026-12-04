@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Homeostat.Azure;
 using Homeostat.Healing;
+using Homeostat.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Homeostat;
 
@@ -63,6 +66,92 @@ public static class HomeostatAzureExtensions
         var id = ResourceManagerApi.ValidateResourceId(siteResourceId, ResourceManagerApi.SitePattern(), "an App Service app or slot (.../providers/Microsoft.Web/sites/{name}[/slots/{slot}])");
         return Step(plan, $"Restart App Service {Name(id)}", HttpMethod.Post, id,
             $"/restart?softRestart={(softRestart ? "true" : "false")}&synchronous=false", WebApiVersion, body: null, requireApproval);
+    }
+
+    /// <summary>
+    /// Appends a step that swaps an App Service deployment slot with production again, to undo a release deployed by a
+    /// slot swap: after the swap the previous version runs in the slot, and swapping back puts it in production. The step
+    /// refuses, so the plan escalates, when the app's last swap did not involve this slot, or was more than
+    /// <paramref name="swappedWithin"/> ago (the problem is then unlikely to come from it), and when Homeostat has
+    /// already swapped this slot back within that time: swapping again would bring back the version it removed. The
+    /// swap is asynchronous: the step completes when Azure accepts it. Needs <c>Microsoft.Web/sites/read</c> and
+    /// <c>Microsoft.Web/sites/slotsswap/action</c>, included in the Website Contributor role.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The step acts on a shared resource, not on this instance: mark the plan <c>OncePerCluster()</c>. With the default
+    /// scope every instance that sees the condition runs the plan, so a condition active on N replicas sends the request
+    /// N times.
+    /// </para>
+    /// <para>
+    /// The swap Homeostat made is recorded in the store, which must outlive a restart (a file or Redis store) for the
+    /// record to last the whole <paramref name="swappedWithin"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="plan">The plan builder.</param>
+    /// <param name="slotResourceId">Resource id of the slot: <c>/subscriptions/.../providers/Microsoft.Web/sites/{name}/slots/{slot}</c>.</param>
+    /// <param name="swappedWithin">How recent the last swap must be for a swap back; defaults to 1 hour.</param>
+    /// <param name="requireApproval">Whether a person approves first; defaults to <c>true</c>.</param>
+    public static HealingPlanBuilder RollbackAppServiceSwap(this HealingPlanBuilder plan, string slotResourceId, TimeSpan? swappedWithin = null, bool requireApproval = true)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var id = ResourceManagerApi.ValidateResourceId(slotResourceId, ResourceManagerApi.SlotPattern(), "an App Service deployment slot (.../providers/Microsoft.Web/sites/{name}/slots/{slot})");
+        var within = swappedWithin ?? TimeSpan.FromHours(1);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(within, TimeSpan.Zero, nameof(swappedWithin));
+        var site = id[..id.LastIndexOf("/slots/", StringComparison.OrdinalIgnoreCase)];
+        var slot = Name(id);
+
+        plan.With($"Swap back App Service {Name(site)} and slot {slot}", async (context, ct) =>
+        {
+            var api = context.Services.GetRequiredService<ResourceManagerApi>();
+            var now = (context.Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+            var store = context.Services.GetRequiredService<IHomeostatStore>();
+            var application = context.Services.GetRequiredService<IOptions<HomeostatOptions>>().Value.ApplicationName;
+            var key = $"rollbacks/{application}/app-service-swap/{id.ToLowerInvariant()}";
+
+            // After its own swap back, the last swap is Homeostat's: swapping again would undo the rollback.
+            if ((await store.GetPlanStateAsync(key, ct).ConfigureAwait(false)).LastRunEndedAt is { } until && until > now)
+            {
+                throw new InvalidOperationException(
+                    $"Homeostat already swapped slot {slot} of {Name(site)} back: swapping again before {until:u} would bring back the version it removed.");
+            }
+
+            // The last swap, as the app and the slot record it.
+            var swaps = new[]
+            {
+                await api.SendAsync(HttpMethod.Get, site, null, WebApiVersion, null, ct).ConfigureAwait(false),
+                await api.SendAsync(HttpMethod.Get, id, null, WebApiVersion, null, ct).ConfigureAwait(false),
+            }
+                .Select(s => s?["properties"]?["slotSwapStatus"])
+                .Select(s => (At: DateTimeOffset.TryParse(s?["timestampUtc"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null,
+                    Source: s?["sourceSlotName"]?.GetValue<string>(), Destination: s?["destinationSlotName"]?.GetValue<string>()))
+                .Where(s => s.At is not null
+                    && (string.Equals(s.Source, slot, StringComparison.OrdinalIgnoreCase) || string.Equals(s.Destination, slot, StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(s => s.At)
+                .ToList();
+            if (swaps.Count == 0)
+            {
+                throw new InvalidOperationException($"App Service {Name(site)} records no swap with slot {slot}: there is no release to swap back.");
+            }
+
+            var swappedAt = swaps[0].At!.Value;
+            if (now - swappedAt > within)
+            {
+                throw new InvalidOperationException(
+                    $"Slot {slot} of {Name(site)} was last swapped at {swappedAt:u}, more than {within.TotalMinutes:0} minutes ago: swapping back would not undo a recent release.");
+            }
+
+            context.Services.GetService<ILoggerFactory>()?.CreateLogger("Homeostat.Azure").LogWarning(
+                "Swapping slot {Slot} of App Service {Site} back with production, swapped at {SwappedAt}, for condition {Condition}.",
+                slot, Name(site), swappedAt, context.ConditionName);
+
+            // Recorded first: a swap whose answer is lost (a timeout after Azure accepted it) must count too.
+            await store.UpdatePlanStateAsync(key, new PlanStateUpdate { LastRunEndedAt = now + within }, ct).ConfigureAwait(false);
+            await api.SendAsync(HttpMethod.Post, site, "/slotsswap", WebApiVersion,
+                new JsonObject { ["targetSlot"] = slot, ["preserveVnet"] = true }, ct).ConfigureAwait(false);
+        });
+
+        return requireApproval ? plan.RequireApproval() : plan;
     }
 
     /// <summary>

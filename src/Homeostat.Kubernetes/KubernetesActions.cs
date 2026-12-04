@@ -84,6 +84,137 @@ internal static class KubernetesActions
             cancellationToken).ConfigureAwait(false);
     }
 
+    internal const string RevisionAnnotation = "deployment.kubernetes.io/revision";
+    private const string RestartedAtAnnotation = "kubectl.kubernetes.io/restartedAt";
+    private const string TemplateHashLabel = "pod-template-hash";
+
+    public static async Task RollbackAsync(HealingContext context, string deployment, TimeSpan releasedWithin, CancellationToken cancellationToken)
+    {
+        var api = context.Services.GetRequiredService<KubernetesApi>();
+        var now = (context.Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var namespacePath = $"/apis/apps/v1/namespaces/{Segment(api.Namespace)}";
+        var deploymentPath = $"{namespacePath}/deployments/{Segment(deployment)}";
+
+        var current = await api.GetAsync(deploymentPath, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Deployment {deployment} was not found.");
+        if (current["spec"]?["paused"]?.GetValue<bool>() == true)
+        {
+            // What kubectl refuses too: someone is driving this rollout by hand.
+            throw new InvalidOperationException($"Deployment {deployment} is paused: someone is managing its rollout, so Homeostat leaves it as it is.");
+        }
+
+        var uid = current["metadata"]?["uid"]?.GetValue<string>()
+            ?? throw new InvalidOperationException($"Deployment {deployment} has no uid: is ApiServer a Kubernetes API server?");
+        var resourceVersion = current["metadata"]?["resourceVersion"]?.GetValue<string>();
+        var currentTemplate = current["spec"]?["template"]
+            ?? throw new InvalidOperationException($"Deployment {deployment} has no pod template.");
+
+        // The deployment's ReplicaSets, one per version of its pod template, newest revision first. The label selector
+        // only narrows the list: the controller owner reference decides.
+        var selector = current["spec"]?["selector"]?["matchLabels"] is JsonObject labels && labels.Count > 0
+            ? "?labelSelector=" + Uri.EscapeDataString(string.Join(',', labels.Select(l => $"{l.Key}={l.Value?.GetValue<string>()}")))
+            : string.Empty;
+        var list = await api.GetAsync($"{namespacePath}/replicasets{selector}", cancellationToken).ConfigureAwait(false);
+        var revisions = (list?["items"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Where(rs => (rs["metadata"]?["ownerReferences"] as JsonArray ?? [])
+                .Any(o => o?["uid"]?.GetValue<string>() == uid && o?["controller"]?.GetValue<bool>() == true))
+            .Select(Revision)
+            .Where(r => r.Number > 0 && r.Template is not null)
+            .OrderByDescending(r => r.Number)
+            .ToList();
+
+        // A version is a pod template up to restarts: a rollout restart only changes an annotation, so going back to the
+        // revision before a restart would restart the same version again. The previous version is the newest revision of
+        // another version.
+        var version = Normalize(currentTemplate);
+        var sameVersion = revisions.Where(r => JsonNode.DeepEquals(Normalize(r.Template!), version)).ToList();
+        var target = revisions.Find(r => !sameVersion.Contains(r));
+        if (target.Template is null)
+        {
+            throw new InvalidOperationException(
+                $"Deployment {deployment} has no earlier version to roll back to (its old ReplicaSets are gone, or they differ only by restarts: see revisionHistoryLimit).");
+        }
+
+        // The current version was released when its first ReplicaSet was created. A version rolled back to reuses its old
+        // ReplicaSet, so it counts from its first release. No ReplicaSet yet: its template was applied a moment ago.
+        var releasedAt = sameVersion.Count == 0 ? now : sameVersion.Min(r => r.CreatedAt);
+        if (now - releasedAt > releasedWithin)
+        {
+            throw new InvalidOperationException(
+                $"Deployment {deployment} runs a version released {Describe(now - releasedAt)} ago, more than {Describe(releasedWithin)}: "
+                + "rolling back would not undo a recent release.");
+        }
+
+        // A rollback never rolls forward: when the previous version is newer than the current one, the deployment has
+        // already been rolled back (by Homeostat or a person, even if the controller has not numbered the revision yet),
+        // and going "back" would restore the version removed.
+        if (target.CreatedAt >= releasedAt)
+        {
+            throw new InvalidOperationException(
+                $"Deployment {deployment} has already been rolled back: its previous revision ({target.Number}) is a newer version than the one it runs.");
+        }
+
+        var currentRevision = current["metadata"]?["annotations"]?[RevisionAnnotation]?.GetValue<string>() ?? "?";
+        Log(context).LogWarning("Rolling back deployment {Deployment} in {Namespace} from revision {Current} to revision {Target} for condition {Condition}.",
+            deployment, api.Namespace, currentRevision, target.Number, context.ConditionName);
+
+        // What "kubectl rollout undo" does: the deployment gets the pod template of the earlier ReplicaSet (without the
+        // hash label the controller adds), and the controller scales that ReplicaSet back up. A JSON patch replaces the
+        // template exactly, and its test makes the change conditional on the version read above.
+        var template = target.Template!.DeepClone();
+        (template["metadata"]?["labels"] as JsonObject)?.Remove(TemplateHashLabel);
+        var patch = new JsonArray();
+        if (resourceVersion is not null)
+        {
+            patch.Add((JsonNode)new JsonObject { ["op"] = "test", ["path"] = "/metadata/resourceVersion", ["value"] = resourceVersion });
+        }
+
+        patch.Add((JsonNode)new JsonObject { ["op"] = "replace", ["path"] = "/spec/template", ["value"] = template });
+        try
+        {
+            await api.PatchAsync(deploymentPath, patch, "application/json-patch+json", cancellationToken).ConfigureAwait(false);
+        }
+        catch (KubernetesApiException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            throw new InvalidOperationException(
+                $"Deployment {deployment} was not rolled back: it changed while Homeostat was reading it (a rollout, or a person). {ex.Message}", ex);
+        }
+    }
+
+    private static (long Number, DateTimeOffset CreatedAt, JsonNode? Template) Revision(JsonObject replicaSet)
+    {
+        var metadata = replicaSet["metadata"];
+        var number = long.TryParse(metadata?["annotations"]?[RevisionAnnotation]?.GetValue<string>(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        var created = DateTimeOffset.TryParse(metadata?["creationTimestamp"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+            ? at
+            : DateTimeOffset.MinValue;
+        return (number, created, replicaSet["spec"]?["template"]);
+    }
+
+    /// <summary>A pod template without what changes between ReplicaSets of the same version: the hash label and the restart annotation.</summary>
+    private static JsonNode Normalize(JsonNode template)
+    {
+        var copy = template.DeepClone();
+        foreach (var (map, key) in new[] { ("labels", TemplateHashLabel), ("annotations", RestartedAtAnnotation) })
+        {
+            if (copy["metadata"] is JsonObject metadata && metadata[map] is JsonObject values)
+            {
+                values.Remove(key);
+                if (values.Count == 0)
+                {
+                    metadata.Remove(map);
+                }
+            }
+        }
+
+        return copy;
+    }
+
+    private static string Describe(TimeSpan span) => span.TotalHours >= 1
+        ? span.TotalHours.ToString("0.#", CultureInfo.InvariantCulture) + " hours"
+        : span.TotalMinutes.ToString("0", CultureInfo.InvariantCulture) + " minutes";
+
     // A deployment that is rolling out changes its scale subresource's version all the time: a conditional update can
     // answer 409 a few times in a row. Each attempt reads again and decides again (direction and bounds included).
     internal const int ScaleAttempts = 4;

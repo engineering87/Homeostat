@@ -228,15 +228,23 @@ so no API key is stored. Set it up once:
   publish a package named `Homeostat.*` and the packages show as verified. The reservation is asked for by email and
   can take a few days, and it needs the account that owns the packages: ask for it right after the first release.
 
-After the first release, set `PackageValidationBaselineVersion` in `Directory.Build.props` to the latest
-published version (for example `1.0.0`; preview packages compare with `1.0.0-preview.1` by themselves), so that
-accidental breaking changes fail the build. A package added after that release has no baseline yet: set
+After each release, set `PackageValidationBaselineVersion` in `Directory.Build.props` to the version just published
+(the first is `1.0.0-rc.2`; preview packages compare with their own version of it, `1.0.0-preview.0.rc.2`, or
+`1.0.0-preview.1` for a baseline `1.0.0`, by themselves), so that accidental breaking changes fail the build. A package added after that release has no baseline yet: set
 `<EnablePackageValidation>false</EnablePackageValidation>` in its project until it has been published once.
 
 Notes for dependencies:
 
 - Package versions live only in `Directory.Packages.props` (central package management), always as exact versions:
   no ranges (`[1.0, 2.0)`) and no floating versions (`1.*`). Project files reference packages without a version.
+- Every project records the packages it restores, transitive ones included, with their content hash in its
+  `packages.lock.json`. After changing `Directory.Packages.props`, run `dotnet restore Homeostat.slnx` (and
+  `dotnet restore tests/Homeostat.IntegrationTests`, which is outside the solution) and commit the lock files that
+  changed: CI restores in locked mode, and fails on a package that differs from them. The same holds for a Dependabot
+  pull request whose CI fails on the restore: restore on its branch and push the lock files.
+- `HomeostatILLinkVersion` in `Directory.Packages.props` fixes the version of the trimming and AOT analyzers, which the
+  SDK would otherwise take from its own runtime, changing the lock files with every SDK patch. Update it with the
+  Microsoft.Extensions servicing releases.
 - The templates reference the Homeostat packages with the token `HOMEOSTAT_VERSION`, replaced at pack time, so they
   always match the release. Other versions in the template projects (such as `Microsoft.Extensions.Hosting`) are not
   updated by Dependabot: update them with the Microsoft.Extensions servicing releases.

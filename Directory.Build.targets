@@ -17,9 +17,31 @@
     <PackageVersion>$(Version)</PackageVersion>
   </PropertyGroup>
 
-  <!-- A preview package is compared with its own previous release, which carries the same suffix. -->
-  <PropertyGroup Condition="'$(HomeostatPreview)' == 'true' and '$(PackageValidationBaselineVersion)' != '' and !$(PackageValidationBaselineVersion.Contains('-'))">
-    <PackageValidationBaselineVersion>$(PackageValidationBaselineVersion)-preview.1</PackageValidationBaselineVersion>
+  <!--
+    The trimming and AOT analyzers at the version of Directory.Packages.props, whatever the SDK patch, so the lock files
+    are the same on every machine. Not for a Native AOT publish (tests/Homeostat.AotSmoke), which keeps the SDK's own.
+  -->
+  <ItemGroup Condition="'$(HomeostatILLinkVersion)' != '' and '$(PublishAot)' != 'true'">
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks" ILLinkPackVersion="$(HomeostatILLinkVersion)" />
+  </ItemGroup>
+
+  <!--
+    The analyzers ship in the Homeostat package. A package dependency hides the analyzers of the package it depends on
+    by default, so an application that installs only an integration package (Homeostat.AspNetCore, Homeostat.Redis...)
+    would get Homeostat without its analyzers: every package passes them on.
+  -->
+  <ItemGroup Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/src/')) and '$(IsPackable)' != 'false'">
+    <ProjectReference Update="..\Homeostat\Homeostat.csproj" PrivateAssets="none" />
+  </ItemGroup>
+
+  <!--
+    A preview package is compared with its own previous release, whose version got the same suffix as above:
+    baseline 1.2.0 -> 1.2.0-preview.1, baseline 1.2.0-rc.1 -> 1.2.0-preview.0.rc.1.
+  -->
+  <PropertyGroup Condition="'$(HomeostatPreview)' == 'true' and '$(PackageValidationBaselineVersion)' != '' and !$(PackageValidationBaselineVersion.Contains('-preview'))">
+    <_HomeostatBaselineSuffixAt>$(PackageValidationBaselineVersion.IndexOf('-'))</_HomeostatBaselineSuffixAt>
+    <PackageValidationBaselineVersion Condition="'$(_HomeostatBaselineSuffixAt)' == '-1'">$(PackageValidationBaselineVersion)-preview.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion Condition="'$(_HomeostatBaselineSuffixAt)' != '-1'">$(PackageValidationBaselineVersion.Substring(0, $(_HomeostatBaselineSuffixAt)))-preview.0.$(PackageValidationBaselineVersion.Substring($([MSBuild]::Add($(_HomeostatBaselineSuffixAt), 1))))</PackageValidationBaselineVersion>
   </PropertyGroup>
 
 </Project>

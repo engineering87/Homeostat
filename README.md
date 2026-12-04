@@ -183,7 +183,7 @@ still change in a minor version.
 | `Homeostat.MongoDB` | Ping, primary availability, pool exhaustion and replication lag |
 | `Homeostat.ServiceBus`, `.RabbitMQ`, `.Kafka`, `.Artemis` | Backlog, dead letters, consumers and lag; consumers that plans pause and resume |
 | `Homeostat.FeatureManagement`, `.OpenFeature` | Feature flags driven by Homeostat switches |
-| `Homeostat.Kubernetes`, `.Azure` | Pod, deployment and node actions; App Service, virtual machine and Front Door actions |
+| `Homeostat.Kubernetes`, `.Azure` | Pod, deployment and node actions, release rollback; App Service, slot swap, virtual machine and Front Door actions |
 | `Homeostat.Aspire.Hosting` | A dashboard link and Pause/Resume healing commands in the .NET Aspire dashboard |
 | `Homeostat.Testing` | Test host with simulated time, fault injection, offline replay |
 | `Homeostat.Cli` | The `homeostat` tool: status, history, approvals, switches, coverage, replay |

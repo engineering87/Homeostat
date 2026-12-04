@@ -89,6 +89,9 @@ internal sealed partial class ResourceManagerApi
     [GeneratedRegex(@"^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\.Web/sites/[^/]+(/slots/[^/]+)?\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     internal static partial Regex SitePattern();
 
+    [GeneratedRegex(@"^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\.Web/sites/[^/]+/slots/[^/]+\z",RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    internal static partial Regex SlotPattern();
+
     [GeneratedRegex(@"^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\.Compute/virtualMachines/[^/]+\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     internal static partial Regex VirtualMachinePattern();
 

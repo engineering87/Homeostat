@@ -2,6 +2,13 @@
 
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!--
+      The trimming and AOT analyzers of the libraries marked IsAotCompatible (the package Microsoft.NET.ILLink.Tasks).
+      The SDK adds it with the version of its own runtime, which would change the packages.lock.json files with every
+      SDK patch: fixed here instead (see Directory.Build.targets). Update it with the .NET servicing release, like the
+      Microsoft.Extensions packages above.
+    -->
+    <HomeostatILLinkVersion>10.0.15</HomeostatILLinkVersion>
   </PropertyGroup>
 
   <ItemGroup>

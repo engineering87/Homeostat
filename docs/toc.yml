@@ -47,6 +47,8 @@
     href: security.md
   - name: "Security practices"
     href: security-practices.md
+  - name: "Rolling out to production"
+    href: production-rollout.md
 - name: Advanced
   items:
   - name: "Learning and foresight"

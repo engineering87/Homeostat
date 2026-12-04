@@ -45,6 +45,8 @@ with search and the API reference generated from the XML documentation, are publ
 | [Observability](observability.md) | Log messages, traces, metrics, `IHomeostatControl`, observers |
 | [Tools](tools.md) | `homeostat` command-line tool, `dotnet new` templates |
 | [Security](security.md) | Hardening checklist: endpoint policies, tokens and signatures, platform permissions, rollout |
+| [Security practices](security-practices.md) | How the project itself is built and released securely, against the OpenSSF Best Practices criteria |
+| [Rolling out to production](production-rollout.md) | From observing to acting on its own, in stages: what to measure, when to move on, how to take Homeostat out |
 
 ### Advanced
 

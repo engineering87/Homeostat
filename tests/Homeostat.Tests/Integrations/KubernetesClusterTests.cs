@@ -8,8 +8,8 @@ namespace Homeostat.Tests;
 /// <summary>
 /// The Kubernetes actions against a real cluster, with the service account and the Role of docs/cloud.md. Skipped
 /// unless HOMEOSTAT_TEST_KUBERNETES_SERVER is set: the CI "kubernetes" job sets it up on a kind cluster (see
-/// .github/workflows/ci.yml), with a deployment "weather-api" whose pod may be evicted, and a deployment
-/// "weather-protected" whose only pod a PodDisruptionBudget protects.
+/// .github/workflows/ci.yml), with a deployment "weather-api" whose pod may be evicted, a deployment
+/// "weather-protected" whose only pod a PodDisruptionBudget protects, and a deployment "weather-release" with two versions.
 /// </summary>
 public class KubernetesClusterTests
 {
@@ -49,6 +49,28 @@ public class KubernetesClusterTests
         var run = await host.WaitForRunAsync("weather-api-sick", TimeSpan.FromMinutes(1));
 
         Assert.All(run.Steps, s => Assert.True(s.Succeeded, s.Error?.ToString()));
+    }
+
+    [Fact]
+    public async Task A_deployment_is_rolled_back_once_and_never_rolled_forward()
+    {
+        // weather-release has two versions (the CI job sets an environment variable after creating it). The test host's
+        // clock starts in 2030, years after the cluster's ReplicaSets were created: the window covers that.
+        var within = TimeSpan.FromDays(3650);
+        await using (var host = await StartAsync("unused", p => p.RollbackDeployment("weather-release", within, requireApproval: false)))
+        {
+            host.Publish("weather-api", SignalSeverity.Unhealthy);
+            var run = await host.WaitForRunAsync("weather-api-sick", TimeSpan.FromMinutes(1));
+            Assert.True(run.Steps.Single().Succeeded, run.Steps.Single().Error?.ToString());
+        }
+
+        // Back on the first version, the previous one is newer: a second rollback would bring the removed version back.
+        await using (var host = await StartAsync("unused", p => p.RollbackDeployment("weather-release", within, requireApproval: false)))
+        {
+            host.Publish("weather-api", SignalSeverity.Unhealthy);
+            var run = await host.WaitForRunAsync("weather-api-sick", TimeSpan.FromMinutes(1));
+            Assert.Contains("already been rolled back", run.Steps.Single().Error!.Message);
+        }
     }
 
     [Fact]

@@ -4,6 +4,7 @@ namespace Homeostat
     public static Homeostat.Healing.HealingPlanBuilder DisableFrontDoorOrigin(this Homeostat.Healing.HealingPlanBuilder plan, string originResourceId, bool requireApproval = true)
     public static Homeostat.Healing.HealingPlanBuilder RestartAppService(this Homeostat.Healing.HealingPlanBuilder plan, string siteResourceId, bool softRestart = false, bool requireApproval = true)
     public static Homeostat.Healing.HealingPlanBuilder RestartVirtualMachine(this Homeostat.Healing.HealingPlanBuilder plan, string vmResourceId, bool requireApproval = true)
+    public static Homeostat.Healing.HealingPlanBuilder RollbackAppServiceSwap(this Homeostat.Healing.HealingPlanBuilder plan, string slotResourceId, System.TimeSpan? swappedWithin = null, bool requireApproval = true)
     public static Homeostat.HomeostatBuilder UseAzure(this Homeostat.HomeostatBuilder builder, System.Action<Homeostat.Azure.AzureOptions> configure)
 namespace Homeostat.Azure
   public sealed class AzureOptions

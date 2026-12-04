@@ -36,9 +36,9 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        # Every package version is fixed in Directory.Packages.props (central package management, no ranges or
-        # floating versions), so the restore resolves exactly the reviewed versions.
-        run: dotnet restore Homeostat.slnx
+        # Locked mode: every package, transitive ones included, must match the version and content hash recorded in the
+        # packages.lock.json files, or the restore fails.
+        run: dotnet restore Homeostat.slnx --locked-mode
 
       - name: Build
         run: dotnet build Homeostat.slnx --configuration Release --no-restore
@@ -127,6 +127,11 @@ jobs:
           kubectl create namespace "$NS"
           kubectl -n "$NS" create deployment weather-api --image=registry.k8s.io/pause:3.10 --replicas=1
           kubectl -n "$NS" create deployment weather-protected --image=registry.k8s.io/pause:3.10 --replicas=1
+          # Two versions of weather-release: RollbackDeployment goes back to the first one.
+          kubectl -n "$NS" create deployment weather-release --image=registry.k8s.io/pause:3.10 --replicas=1
+          kubectl -n "$NS" rollout status deployment/weather-release --timeout=180s
+          kubectl -n "$NS" set env deployment/weather-release RELEASE=2
+          kubectl -n "$NS" rollout status deployment/weather-release --timeout=180s
           kubectl -n "$NS" create poddisruptionbudget weather-protected --selector=app=weather-protected --min-available=1
           kubectl -n "$NS" rollout status deployment/weather-api --timeout=180s
           kubectl -n "$NS" rollout status deployment/weather-protected --timeout=180s
@@ -144,8 +149,11 @@ jobs:
               verbs: [create]
             - apiGroups: [apps]
               resources: [deployments]
-              resourceNames: [weather-api]
-              verbs: [patch]
+              resourceNames: [weather-api, weather-release]
+              verbs: [get, patch]
+            - apiGroups: [apps]
+              resources: [replicasets]
+              verbs: [list]
             - apiGroups: [apps]
               resources: [deployments/scale]
               resourceNames: [weather-api]

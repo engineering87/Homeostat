@@ -61,6 +61,13 @@ yours (which components to watch, when a failure is real, what depends on what, 
 order) you state in conditions and healing plans. See
 [Where the knowledge of your architecture goes](concepts.md#where-the-knowledge-of-your-architecture-goes).
 
+### Can Homeostat find which service caused a failure?
+
+No. Homeostat runs inside one application and heals that application. It does not correlate failures across
+services. Inside the application, `SuppressedBy` keeps it from healing a symptom while you know the cause is active.
+For problems that only a view of several services can see, let your monitoring compute the alert and send it to
+Homeostat as a signal. See [Scope: one application](why-homeostat.md#scope-one-application).
+
 ### Does Homeostat work in a modular monolith?
 
 Yes. Each module can write down its own knowledge in its own extension method (`AddHomeostat` can be called once per
@@ -75,10 +82,11 @@ hold the slots of the others, and can be paused alone (`POST /homeostat/groups/{
 
 The defaults are chosen for that: dry-run on, budget, cooldown, timeouts, one run at a time, kill
 switch, and no escalation without evidence. Start in dry-run, review the decisions, then enable
-actions one plan at a time, and review the [security guide](security.md). The current version is a release
-candidate for 1.0: the public API changes before 1.0.0 only if a problem found in the release candidate requires
-it, and from 1.0.0 the stable packages follow semantic versioning. Preview packages (gRPC, Entity Framework Core,
-caching, feature flags, Azure, Aspire) can still change in a minor version (see
+actions one plan at a time, and review the [security guide](security.md).
+[Rolling out to production](production-rollout.md) describes the stages and when to move from one to the next. The
+current version is a release candidate for 1.0: the public API changes before 1.0.0 only if a problem found in the
+release candidate requires it, and from 1.0.0 the stable packages follow semantic versioning. Preview packages (gRPC,
+Entity Framework Core, caching, feature flags, Azure, Aspire) can still change in a minor version (see
 [Stable and preview packages](versioning.md#stable-and-preview-packages)).
 
 ### What happens with several instances of my application?

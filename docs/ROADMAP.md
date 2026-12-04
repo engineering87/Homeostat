@@ -54,13 +54,15 @@ to discuss priorities.
 - [x] `RestartableBackgroundService`: safe restarts of stuck or crashed workers, with `AddBackgroundServiceSignals`
 - [x] Interactive approvals in Microsoft Teams, through an outgoing webhook (`MapHomeostatTeamsCommands`)
 - [ ] Approvals from incident tools
-- [ ] Documentation site; Aspire and Kubernetes samples
+- [x] Documentation site, with the API reference
+- [ ] Aspire and Kubernetes samples
 - [x] Persisted condition history (`GetConditionHistoryAsync`, `GET /homeostat/history`, `homeostat history`, dashboard)
 
 ## Wave 4: cloud and orchestrators (separate packages, approval on by default)
 
 - [x] Controlled self-restart through the host lifetime (`RestartApplication`), with a minimum uptime guard
 - [x] Kubernetes (`Homeostat.Kubernetes`): restart this pod, rollout restart, scale a deployment, cordon the node; in-cluster REST, no SDK
+- [x] Release rollback: back to the previous version of a Kubernetes deployment (`RollbackDeployment`) or of an App Service app deployed by a slot swap (`RollbackAppServiceSwap`), only for a recent release and never forward
 - [x] Azure (`Homeostat.Azure`): restart App Service and VMs, Front Door origin failover, any Resource Manager operation
 - [ ] Azure App Service plan scaling and Container Apps actions
 - [ ] AWS: ECS tasks, Auto Scaling groups (needs SigV4 and the SDK credential chain)
@@ -83,9 +85,10 @@ to discuss priorities.
 - [x] Source names, status JSON with enums as names, `Canceled` spelling: last breaking adjustments before 1.0
 - [x] Templates built in CI; Native AOT smoke test covering the Slack and Teams endpoints and the PagerDuty and Opsgenie notifiers
 - [x] Adoption: starter presets (`AddWebApiDefaults`, `AddWorkerDefaults`) with observe-only conditions for the usual problems
+- [x] [Rolling out to production](production-rollout.md): stages from observation to automatic steps, with what to measure and when to move on; the scope of one application stated in [Why Homeostat](why-homeostat.md#scope-one-application)
 - [x] Trusted publishing to nuget.org: short-lived keys from the release workflow's identity, no stored API key
 - [x] [Stable and preview packages](versioning.md#stable-and-preview-packages): gRPC, Entity Framework Core, caching, feature flag, Azure and Aspire packages ship with a `-preview` suffix until they are proven in production
-- [ ] Package validation baseline set to the first stable version, once it is published
+- [ ] Package validation baseline set to the first published version (1.0.0-rc.2), once it is on NuGet
 - [ ] .NET Foundation application
 
 ## Out of scope

@@ -138,8 +138,56 @@ public class AzureTests
         new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddHomeostat(h => h.AddCondition("x", c => c.ForSource("x").Heal(p =>
         {
             Assert.Throws<ArgumentException>(() => p.RestartAppService(id));
+            Assert.Throws<ArgumentException>(() => p.RollbackAppServiceSwap(id));
             p.With("ok", _ => { });
         })));
+    }
+
+    private const string Slot = Site + "/slots/staging";
+
+    // The test host's clock starts at 2030-01-01T00:00Z: the swap below is half an hour old.
+    private static FakeArm Swapped(string? slotSwapStatus) => new()
+    {
+        Respond = (method, uri) => method == "GET" && uri.StartsWith($"https://management.azure.com{Site}?", StringComparison.Ordinal) && slotSwapStatus is not null
+            ? "{\"properties\":{\"slotSwapStatus\":" + slotSwapStatus + "}}"
+            : method == "GET" ? """{"properties":{}}""" : string.Empty,
+    };
+
+    [Fact]
+    public async Task A_slot_swap_is_swapped_back_once()
+    {
+        var arm = Swapped("""{"timestampUtc":"2029-12-31T23:30:00Z","sourceSlotName":"staging","destinationSlotName":"production"}""");
+
+        // The second step finds the swap Homeostat has just made: swapping again would bring the release back.
+        await using var host = await StartAsync(arm, p => p
+            .RollbackAppServiceSwap(Slot, TimeSpan.FromDays(2), requireApproval: false)
+            .RollbackAppServiceSwap(Slot, TimeSpan.FromDays(2), requireApproval: false));
+
+        host.Publish("api", SignalSeverity.Unhealthy);
+        var run = await host.WaitForRunAsync("api-down");
+
+        Assert.True(run.Steps[0].Succeeded, run.Steps[0].Error?.ToString());
+        Assert.Contains("already swapped", run.Steps[1].Error!.Message);
+        var swap = Assert.Single(arm.Calls, c => c.Method == "POST");
+        Assert.Equal($"https://management.azure.com{Site}/slotsswap?api-version=2024-04-01", swap.Uri);
+        Assert.Equal("staging", swap.Body!.Value.GetProperty("targetSlot").GetString());
+        Assert.True(swap.Body!.Value.GetProperty("preserveVnet").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("""{"timestampUtc":"2029-06-01T00:00:00Z","sourceSlotName":"staging","destinationSlotName":"production"}""", "more than")]
+    [InlineData("""{"timestampUtc":"2029-12-31T23:30:00Z","sourceSlotName":"canary","destinationSlotName":"production"}""", "no swap with slot staging")]
+    [InlineData(null, "no swap with slot staging")]
+    public async Task A_swap_back_is_refused_when_it_would_not_undo_a_recent_release(string? status, string expected)
+    {
+        var arm = Swapped(status);
+        await using var host = await StartAsync(arm, p => p.RollbackAppServiceSwap(Slot, TimeSpan.FromDays(2), requireApproval: false));
+
+        host.Publish("api", SignalSeverity.Unhealthy);
+        var run = await host.WaitForRunAsync("api-down");
+
+        Assert.Contains(expected, run.Steps.Single().Error!.Message);
+        Assert.All(arm.Calls, c => Assert.Equal("GET", c.Method));
     }
 
     [Fact]

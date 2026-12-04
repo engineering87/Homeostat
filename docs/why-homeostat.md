@@ -152,6 +152,22 @@ app.MapHealthChecks("/healthz/live", new HealthCheckOptions { Predicate = _ => f
 > Keep dependency checks and the Homeostat health check out of the liveness probe. A broken forecast provider is a
 > reason to heal or to degrade, not to restart every replica.
 
+## Scope: one application
+
+Homeostat runs inside one application and heals that application, together with the platform resources that the
+application is allowed to act on (its pods, its deployment, its App Service). It does not look across services to
+find which one caused a failure, and it is not a remediation system for a whole fleet. Other services are known to it
+only through the signals it receives: their health checks, its own clients, and alerts from your monitoring.
+
+What to use instead, or alongside:
+
+| Need | Use |
+|---|---|
+| Heal the cause in this application, not its symptoms | `SuppressedBy` and composite conditions, with the dependencies you know. See [Causes and symptoms](conditions.md#causes-and-symptoms-suppressedby) |
+| React to a problem that only a view of several services can see | An alert computed by your monitoring, received as a signal. See [Alerts from your monitoring](integrations.md#alerts-from-your-monitoring) |
+| One action for all the instances of this application | `OncePerCluster()` with a shared store. See [Cluster plans](persistence-and-clusters.md#cluster-plans-oncepercluster) |
+| Coordinate people and several services during an incident | Your incident tools, which Homeostat feeds. See [Incidents](notifications.md#incidents-pagerduty-and-opsgenie) |
+
 ## When not to use Homeostat
 
 - **To avoid fixing the cause.** Homeostat shortens the time to recover from known failures. A plan that runs every
@@ -164,7 +180,7 @@ app.MapHealthChecks("/healthz/live", new HealthCheckOptions { Predicate = _ => f
   system. Make actions idempotent, give them a compensating action where possible, require approval, and rehearse
   them in dry-run and in a game day before letting them act.
 - **For problems that span many services.** Homeostat acts within one application. Coordinating several services or
-  teams is the job of incident and runbook automation.
+  teams is the job of incident and runbook automation. See [Scope: one application](#scope-one-application).
 - **To learn the architecture for you.** Homeostat runs the loop; the knowledge of your architecture (components,
   failure modes, dependencies, safe actions) is yours to state in conditions and plans. See
   [Where the knowledge of your architecture goes](concepts.md#where-the-knowledge-of-your-architecture-goes).
