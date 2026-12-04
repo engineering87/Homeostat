@@ -1,0 +1,55 @@
+name: Field report
+description: How Homeostat behaved in your environment, whether it went well or not
+labels: [field-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting how Homeostat behaves in real use: these reports decide what changes before 1.0. The
+        stages and the numbers worth reporting are described in
+        [Rolling out to production](https://github.com/engineering87/Homeostat/blob/main/docs/production-rollout.md).
+        Leave out host names, credentials and anything else internal. For a defect, open a bug report instead.
+  - type: input
+    id: version
+    attributes:
+      label: Homeostat version
+      placeholder: 1.0.0-rc.2
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage reached
+      options:
+        - 1. Observe (conditions without plans)
+        - 2. Dry-run plans
+        - 3. Act with approval
+        - 4. Act on its own
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Kind of application, number of instances, store (in-memory, file, Redis), platform (Kubernetes, App Service, VMs...), and for how long it ran.
+      placeholder: Web API, 6 instances, Redis store, Kubernetes, 3 weeks
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Conditions and plans
+      description: The relevant `AddHomeostat(...)` setup or configuration section, with names changed as you need.
+      render: csharp
+  - type: textarea
+    id: numbers
+    attributes:
+      label: What happened
+      description: Activations per condition, runs by outcome (Healed, NotHealed, DryRun, NotApproved...), approvals given and rejected, false activations and missed problems.
+    validations:
+      required: true
+  - type: textarea
+    id: surprises
+    attributes:
+      label: What surprised you
+      description: Decisions you did not expect, defaults you had to change, documentation that was missing or wrong.

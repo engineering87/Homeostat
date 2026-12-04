@@ -127,6 +127,11 @@ jobs:
           kubectl create namespace "$NS"
           kubectl -n "$NS" create deployment weather-api --image=registry.k8s.io/pause:3.10 --replicas=1
           kubectl -n "$NS" create deployment weather-protected --image=registry.k8s.io/pause:3.10 --replicas=1
+          # Two versions of weather-release: RollbackDeployment goes back to the first one.
+          kubectl -n "$NS" create deployment weather-release --image=registry.k8s.io/pause:3.10 --replicas=1
+          kubectl -n "$NS" rollout status deployment/weather-release --timeout=180s
+          kubectl -n "$NS" set env deployment/weather-release RELEASE=2
+          kubectl -n "$NS" rollout status deployment/weather-release --timeout=180s
           kubectl -n "$NS" create poddisruptionbudget weather-protected --selector=app=weather-protected --min-available=1
           kubectl -n "$NS" rollout status deployment/weather-api --timeout=180s
           kubectl -n "$NS" rollout status deployment/weather-protected --timeout=180s
@@ -144,8 +149,11 @@ jobs:
               verbs: [create]
             - apiGroups: [apps]
               resources: [deployments]
-              resourceNames: [weather-api]
-              verbs: [patch]
+              resourceNames: [weather-api, weather-release]
+              verbs: [get, patch]
+            - apiGroups: [apps]
+              resources: [replicasets]
+              verbs: [list]
             - apiGroups: [apps]
               resources: [deployments/scale]
               resourceNames: [weather-api]

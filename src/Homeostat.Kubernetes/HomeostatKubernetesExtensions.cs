@@ -84,6 +84,40 @@ public static class HomeostatKubernetesExtensions
     }
 
     /// <summary>
+    /// Appends a step that rolls <paramref name="deployment"/> back to its previous version, like
+    /// <c>kubectl rollout undo</c>: for a problem that a release has just brought. The previous version is the newest
+    /// earlier revision with another pod template (a rollout restart is not a version). The step refuses, so the plan
+    /// escalates, when the current version was released more than <paramref name="releasedWithin"/> ago (the problem is
+    /// then unlikely to come from it), when the deployment has already been rolled back (a rollback never rolls
+    /// forward), when it is paused, and when no earlier version is left. The change is conditional on the deployment
+    /// read: if it changed meanwhile, the step fails. Needs <c>get</c> and <c>patch</c> on <c>deployments</c> and
+    /// <c>list</c> on <c>replicasets</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The step acts on a shared resource, not on this instance: mark the plan <c>OncePerCluster()</c>. With the default
+    /// scope every instance that sees the condition runs the plan, so a condition active on N replicas acts N times
+    /// (N rollouts, or N changes of the replica count).
+    /// </para>
+    /// <para>
+    /// A deployment managed by a GitOps tool (Argo CD, Flux) is set back to the version in Git at its next sync: roll
+    /// back in Git, or pause the sync, for the rollback to last.
+    /// </para>
+    /// </remarks>
+    /// <param name="plan">The plan builder.</param>
+    /// <param name="deployment">Deployment name, in the application's namespace.</param>
+    /// <param name="releasedWithin">How recent the current version must be for a rollback; defaults to 1 hour.</param>
+    /// <param name="requireApproval">Whether a person approves first; defaults to <c>true</c>.</param>
+    public static HealingPlanBuilder RollbackDeployment(this HealingPlanBuilder plan, string deployment, TimeSpan? releasedWithin = null, bool requireApproval = true)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        KubernetesNames.Validate(deployment, "deployment name");
+        var within = releasedWithin ?? TimeSpan.FromHours(1);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(within, TimeSpan.Zero, nameof(releasedWithin));
+        return Approval(plan.With($"Roll back {deployment}", (c, ct) => KubernetesActions.RollbackAsync(c, deployment, within, ct)), requireApproval);
+    }
+
+    /// <summary>
     /// Appends a step that changes the replicas of <paramref name="deployment"/> by <paramref name="by"/>, up to
     /// <paramref name="maximum"/> (or down to <paramref name="minimum"/>), only in that direction. The step fails when the
     /// deployment is already at or beyond the limit, so the plan escalates. With a HorizontalPodAutoscaler on the deployment, change the autoscaler instead:

@@ -10,9 +10,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
 ships for the first time with this version. The public API is the one of 1.0.0-rc.1, plus
-`HomeostatTestHost.WaitForIdleAsync`.
+`HomeostatTestHost.WaitForIdleAsync` and two platform actions, `RollbackDeployment` and `RollbackAppServiceSwap`.
 
 ### Added
+
+- `RollbackDeployment(deployment, releasedWithin)` (`Homeostat.Kubernetes`): rolls a deployment back to its previous
+  version, like `kubectl rollout undo`, for a problem a release has just brought. The previous version is the newest
+  earlier pod template that differs by more than a restart. The step refuses when the current version is older than
+  `releasedWithin` (1 hour by default), when the deployment has already been rolled back (a rollback never rolls
+  forward), when it is paused or has no earlier version, and when it changes while being read. Needs `get` and `patch`
+  on `deployments` and `list` on `replicasets`; the CI job on a kind cluster checks it with the documented Role.
+- `RollbackAppServiceSwap(slotId, swappedWithin)` (`Homeostat.Azure`): swaps an App Service slot with production again,
+  to undo a release deployed by a slot swap. It refuses when the app's last swap did not involve the slot or is older
+  than `swappedWithin`, and when Homeostat has already swapped the slot back within that time (recorded in the store).
+- [Rolling out to production](docs/production-rollout.md): the stages from observation to automatic steps, what to
+  measure in each and when to move on, and how to take Homeostat out; an issue form for field reports.
+- [Why Homeostat](docs/why-homeostat.md#scope-one-application) states the scope: one application and the platform
+  resources it may act on, not the correlation of causes across services.
 
 - `HomeostatTestHost.WaitForIdleAsync`: waits until the background work has ended (healing runs, the read-back of the
   store after a change), so a test can arrange an order of events without work started earlier running behind its back.

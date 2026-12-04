@@ -1,6 +1,6 @@
 # Homeostat.Azure
 
-Azure actions for Homeostat through Azure Resource Manager: restart App Service apps and slots and virtual machines, take an Azure Front Door origin out of rotation, or call any Resource Manager operation. No SDK dependency: bring a token from the credential you already use, for example Azure.Identity. Every action requires a person's approval by default.
+Azure actions for Homeostat through Azure Resource Manager: restart App Service apps and slots and virtual machines, swap a release deployed through a slot back, take an Azure Front Door origin out of rotation, or call any Resource Manager operation. No SDK dependency: bring a token from the credential you already use, for example Azure.Identity. Every action requires a person's approval by default.
 
 ## Install
 
