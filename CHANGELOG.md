@@ -6,25 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Fixed
-
-- The analyzers reach an application that installs only an integration package (`Homeostat.AspNetCore`,
-  `Homeostat.Redis`...): the integration packages depended on `Homeostat` without its analyzers, NuGet's default.
-- The `homeostat` tool runs on a newer .NET when .NET 10 is not installed, and has no symbol package of its own: its
-  `.pdb` files are in the tool package, and those of `Homeostat` and `Homeostat.Testing` in their own symbol packages.
-- Package validation of the preview packages against a release candidate (a baseline such as `1.0.0-rc.2`) compares
-  with their own version of it (`1.0.0-preview.0.rc.2`), not with a version they never had.
-- Documentation: the documentation map lists the Security practices page, the roadmap shows the documentation site as
-  done, and the docs agree that package validation starts from 1.0.0-rc.2.
-
-### Build
-
-- Every project records the packages it restores, transitive ones included, with their content hash in a
-  `packages.lock.json`, and CI restores in locked mode: a package that differs in version or content fails the build.
-  The version of the trimming and AOT analyzers is fixed in `Directory.Packages.props` instead of following the SDK, so
-  the lock files do not change with every SDK patch.
-
-## [1.0.0-rc.2] - 2026-12-03
+## [1.0.0-rc.2] - 2026-12-04
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
 ships for the first time with this version. The public API is the one of 1.0.0-rc.1, plus
@@ -70,6 +52,14 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 - The `Homeostat.Cli` package carries the license notices of the libraries it ships (a .NET tool contains them):
   `THIRD-PARTY-NOTICES.txt`, and the notices of the .NET libraries as published with them. A test checks that the file
   names exactly the libraries the tool ships.
+- The analyzers reach an application that installs only an integration package (`Homeostat.AspNetCore`,
+  `Homeostat.Redis`...): the integration packages depended on `Homeostat` without its analyzers, NuGet's default.
+- The `homeostat` tool runs on a newer .NET when .NET 10 is not installed, and has no symbol package of its own: its
+  `.pdb` files are in the tool package, and those of `Homeostat` and `Homeostat.Testing` in their own symbol packages.
+- Package validation of the preview packages against a release candidate (a baseline such as `1.0.0-rc.2`) compares
+  with their own version of it (`1.0.0-preview.0.rc.2`), not with a version they never had.
+- Documentation: the documentation map lists the Security practices page, the roadmap shows the documentation site as
+  done, and the docs agree that package validation starts from 1.0.0-rc.2.
 
 ### Security
 
@@ -121,6 +111,10 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
 - Tests: the tests written for the defects found by the reviews before 1.0 are with the tests of their subject, instead
   of in a folder per review, and a test checks that every test the documentation names exists. Eight hand-written
   failing or silent stores are replaced by `FaultyStore`, which can now also stop answering until released.
+- Every project records the packages it restores, transitive ones included, with their content hash in a
+  `packages.lock.json`, and CI restores in locked mode: a package that differs in version or content fails the build.
+  The version of the trimming and AOT analyzers is fixed in `Directory.Packages.props` instead of following the SDK, so
+  the lock files do not change with every SDK patch.
 
 ## 1.0.0-rc.1 - 2026-11-11
 
