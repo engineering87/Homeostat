@@ -252,6 +252,23 @@ public class HistoryAndSeasonalityTests
         public ValueTask RemoveApprovalAsync(string id, CancellationToken cancellationToken = default) => _inner.RemoveApprovalAsync(id, cancellationToken);
     }
 
+    /// <summary>
+    /// Reads until <paramref name="done"/> holds, for at most 10 seconds. The engine records a condition event just
+    /// after the condition shows as active, so a read right after <c>WaitForConditionAsync</c> can come too early.
+    /// </summary>
+    private static async Task<T> EventuallyAsync<T>(Func<ValueTask<T>> read, Func<T, bool> done)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var value = await read();
+        while (!done(value))
+        {
+            await Task.Delay(10, timeout.Token);
+            value = await read();
+        }
+
+        return value;
+    }
+
     [Fact]
     public async Task A_store_without_condition_history_falls_back_to_memory()
     {
@@ -262,7 +279,7 @@ public class HistoryAndSeasonalityTests
         host.Publish("feed", SignalSeverity.Unhealthy);
         await host.WaitForConditionAsync("feed-down", ConditionStatus.Active);
 
-        var history = await host.Control.GetConditionHistoryAsync();
+        var history = await EventuallyAsync(() => host.Control.GetConditionHistoryAsync(), h => h.Count > 0);
         Assert.Equal(ConditionEventKind.Activated, Assert.Single(history).Kind);
         Assert.Equal(1, (await host.Control.GetCoverageAsync(host.Time.GetUtcNow().AddMinutes(-1))).Conditions.Single().Activations);
     }
@@ -283,7 +300,7 @@ public class HistoryAndSeasonalityTests
         await host.WaitForConditionAsync("feed-down", ConditionStatus.Active);
 
         // web-2's recent activation and this one, whether or not it has been written to the store yet.
-        var report = await host.Control.GetCoverageAsync(at.AddHours(-1));
+        var report = await EventuallyAsync(() => host.Control.GetCoverageAsync(at.AddHours(-1)), r => r.Conditions.Single().Activations >= 2);
         Assert.Equal(2, report.Conditions.Single().Activations);
     }
 
@@ -611,7 +628,7 @@ public class HistoryAndSeasonalityTests
         await host.WaitForConditionAsync("feed-down", ConditionStatus.Active);
 
         // While the store is down, the history still shows the event.
-        Assert.Equal(ConditionEventKind.Activated, Assert.Single(await host.Control.GetConditionHistoryAsync()).Kind);
+        Assert.Equal(ConditionEventKind.Activated, Assert.Single(await EventuallyAsync(() => host.Control.GetConditionHistoryAsync(), h => h.Count > 0)).Kind);
 
         // When it recovers, the event is written by the next retry.
         store.Heal();

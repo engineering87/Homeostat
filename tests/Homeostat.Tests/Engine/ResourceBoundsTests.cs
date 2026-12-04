@@ -96,7 +96,12 @@ public class ResourceBoundsTests
                 host.Signals.TryPublish(new Signal("disk", SignalSeverity.Healthy, at) { Value = i % 20_000 < 10 ? 95 : 50 });
                 if (i % 1_000 == 0)
                 {
-                    host.Time.SetUtcNow(at);
+                    // The test host also moves its clock on its own: never set it back.
+                    if (at > host.Time.GetUtcNow())
+                    {
+                        host.Time.SetUtcNow(at);
+                    }
+
                     Thread.Yield();
                 }
             }

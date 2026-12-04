@@ -116,6 +116,9 @@ ships for the first time with this version. The public API is the one of 1.0.0-r
   the warning, which is logged off the refresh that wrote the change, as its twin test for the pause already did.
 - The test of memory growth runs alone: it measures the whole process, and the tests running in parallel could make it
   fail on a busy machine.
+- Two more tests no longer fail at random on a busy machine: the memory growth test never sets the simulated clock back
+  (the test host moves it on its own), and the condition history tests wait for the event the engine records just after
+  the condition shows as active.
 - Tests of the last two cluster edge cases that mutants showed were not covered: a cluster lease granted after
   Homeostat stopped waiting for it is released at once, and the end of a `HoldAtMost` leaves alone a claim of the switch
   made since by other means.
