@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Build
+
+- Dependencies: `StackExchange.Redis` 3.5.0, `MongoDB.Driver` 3.14.1, `RabbitMQ.Client` 7.3.0, `OpenFeature` 2.14.2
+  and `Microsoft.Extensions.TimeProvider.Testing` 10.11.1, with the lock files. The minimum versions in
+  [Platforms](docs/platforms.md) now match the versions the packages are built against.
+
 ## [1.0.0-rc.2] - 2026-12-04
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it

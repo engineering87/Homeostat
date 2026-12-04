@@ -279,7 +279,7 @@ Notes:
   `AddDbContextFactory` (the probe then creates a context from the factory and disposes it). Use the probe as the
   condition's source when the plan needs verification even without traffic, and the command signals when what matters
   is what users see.
-- The package targets EF Core 10 (`Microsoft.EntityFrameworkCore.Relational` 10.0.14 or later); `ConfigureDbContext`
+- The package targets EF Core 10 (`Microsoft.EntityFrameworkCore.Relational` 10.0.15 or later); `ConfigureDbContext`
   appeared in EF Core 9.
 - `ClearConnectionPools<SqlConnection>()` (core package, with the connection type of your provider) works for EF Core
   contexts too: they use the provider's pool.

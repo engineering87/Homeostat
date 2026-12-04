@@ -39,23 +39,23 @@ with NuGet.
 
 | Package | Depends on | Minimum version |
 |---|---|---|
-| `Homeostat` | `Microsoft.Extensions.*` (hosting, DI, options, logging, configuration abstractions) | 10.0.14 |
-| `Homeostat.HealthChecks` | `Microsoft.Extensions.Diagnostics.HealthChecks` | 10.0.14 |
-| `Homeostat.Http`, `Homeostat.Kubernetes`, `Homeostat.Azure`, `Homeostat.Artemis` | `Microsoft.Extensions.Http` | 10.0.14 |
+| `Homeostat` | `Microsoft.Extensions.*` (hosting, DI, options, logging, configuration abstractions) | 10.0.15 |
+| `Homeostat.HealthChecks` | `Microsoft.Extensions.Diagnostics.HealthChecks` | 10.0.15 |
+| `Homeostat.Http`, `Homeostat.Kubernetes`, `Homeostat.Azure`, `Homeostat.Artemis` | `Microsoft.Extensions.Http` | 10.0.15 |
 | `Homeostat.AspNetCore` | ASP.NET Core shared framework | .NET 10 |
-| `Homeostat.Caching` | `Microsoft.Extensions.Caching.Memory` | 10.0.14 |
+| `Homeostat.Caching` | `Microsoft.Extensions.Caching.Memory` | 10.0.15 |
 | `Homeostat.Polly` | `Polly.Core` | 8.9.1 |
 | `Homeostat.Grpc` | `Grpc.Net.ClientFactory` | 2.85.0 |
-| `Homeostat.EntityFrameworkCore` | `Microsoft.EntityFrameworkCore.Relational` | 10.0.14 |
-| `Homeostat.Redis` | `StackExchange.Redis` | 3.4.31 |
-| `Homeostat.MongoDB` | `MongoDB.Driver` | 3.13.0 |
+| `Homeostat.EntityFrameworkCore` | `Microsoft.EntityFrameworkCore.Relational` | 10.0.15 |
+| `Homeostat.Redis` | `StackExchange.Redis` | 3.5.0 |
+| `Homeostat.MongoDB` | `MongoDB.Driver` | 3.14.1 |
 | `Homeostat.ServiceBus` | `Azure.Messaging.ServiceBus` | 7.21.0 |
-| `Homeostat.RabbitMQ` | `RabbitMQ.Client` | 7.2.2 |
+| `Homeostat.RabbitMQ` | `RabbitMQ.Client` | 7.3.0 |
 | `Homeostat.Kafka` | `Confluent.Kafka` | 2.16.0 |
 | `Homeostat.FeatureManagement` | `Microsoft.FeatureManagement` | 4.8.0 |
-| `Homeostat.OpenFeature` | `OpenFeature` | 2.14.1 |
+| `Homeostat.OpenFeature` | `OpenFeature` | 2.14.2 |
 | `Homeostat.Aspire.Hosting` | `Aspire.Hosting` | 13.6.5 |
-| `Homeostat.Testing` | `Microsoft.Extensions.TimeProvider.Testing` | 10.11.0 |
+| `Homeostat.Testing` | `Microsoft.Extensions.TimeProvider.Testing` | 10.11.1 |
 | `Homeostat.Cli` | `System.CommandLine` | 2.0.14 |
 
 `Homeostat.EntityFrameworkCore` references EF Core's relational layer but no database provider: it works with the
