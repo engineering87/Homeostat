@@ -12,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # the Codecov upload signs in with the workflow's OIDC token
 
     # Redis for the integration tests of Homeostat.Redis (they are skipped when no server is available).
     services:
@@ -44,13 +47,29 @@ jobs:
         run: dotnet build Homeostat.slnx --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test Homeostat.slnx --configuration Release --no-build --verbosity normal --logger "trx;LogFilePrefix=results"
+        # With the code coverage of the library packages (tests/coverage.runsettings).
+        run: >-
+          dotnet test Homeostat.slnx --configuration Release --no-build --verbosity normal
+          --logger "trx;LogFilePrefix=results" --settings tests/coverage.runsettings --results-directory TestResults
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: test-results
           path: '**/TestResults/*.trx'
+
+      - name: Coverage report
+        # The collector writes the report twice (the run folder and a copy of the test host's): upload it once.
+        run: cp "$(find TestResults -name '*.cobertura.xml' -not -path '*/In/*' | head -n 1)" coverage.cobertura.xml
+
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        # Signed in with the workflow's OIDC token: no secret to keep. A Codecov outage, or a pull request that gets no
+        # token (from a fork or Dependabot), never fails the build.
+        with:
+          files: coverage.cobertura.xml
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: false
 
       - name: Pack
         run: dotnet pack Homeostat.slnx --configuration Release --no-build --output artifacts
