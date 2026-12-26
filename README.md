@@ -11,7 +11,7 @@
   <a href="https://codecov.io/gh/engineering87/Homeostat"><img src="https://codecov.io/gh/engineering87/Homeostat/graph/badge.svg" alt="Code coverage"></a>
   <a href="https://github.com/engineering87/Homeostat/actions/workflows/codeql.yml"><img src="https://github.com/engineering87/Homeostat/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/engineering87/Homeostat"><img src="https://api.scorecard.dev/projects/github.com/engineering87/Homeostat/badge" alt="OpenSSF Scorecard"></a>
-  <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet" alt=".NET 10">
+  <img src="https://img.shields.io/badge/.NET-10%20%7C%2011-512BD4?logo=dotnet" alt=".NET 10 and .NET 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10B981" alt="MIT license"></a>
 </p>
 
@@ -62,12 +62,14 @@ A run of the [weather feed sample](samples/Homeostat.Samples.WeatherFeed) with i
 Homeostat is a release candidate: add `--prerelease` until 1.0.0 is published.
 
 ```bash
+dotnet new web -o TryHomeostat
+cd TryHomeostat
 dotnet add package Homeostat --prerelease
 dotnet add package Homeostat.HealthChecks --prerelease
 ```
 
-A complete ASP.NET Core application: a health check reports a stuck weather feed, and Homeostat renews the client
-when the problem lasts 30 seconds, then falls back to cached forecasts if renewing did not help.
+Replace `Program.cs` with this complete application: a health check reports a stuck weather feed, and Homeostat renews
+the client when the problem lasts 10 seconds, then falls back to cached forecasts if renewing did not help.
 
 ```csharp
 using Homeostat;
@@ -80,15 +82,17 @@ builder.Services.AddSingleton<WeatherFeedClient>();
 builder.Services.AddHealthChecks().AddCheck<WeatherFeedHealthCheck>("weather-feed");
 
 builder.Services.AddHomeostat(h => h
-    .AddHealthCheckSignals(o => o.Interval = TimeSpan.FromSeconds(10))  // health check results become signals
+    .AddHealthCheckSignals(o => o.Interval = TimeSpan.FromSeconds(5))  // health check results become signals
     .AddCondition("weather-feed-down", c => c
         .ForSource("weather-feed")                         // the health check's name
-        .SustainedFor(TimeSpan.FromSeconds(30))            // ignore short blips
+        .SustainedFor(TimeSpan.FromSeconds(10))            // ignore short blips (30 seconds or more in production)
         .Heal(p => p
             .With<RenewFeedClientAction>()                 // try this first
-            .TurnOnSwitch("serve-cached-forecast"))));  // then degrade gracefully
+            .TurnOnSwitch("serve-cached-forecast"))));     // then degrade gracefully
 
 var app = builder.Build();
+app.MapGet("/", (WeatherFeedClient client) => client.IsStuck ? "The weather feed is stuck." : "The weather feed works.");
+app.MapPost("/break", (WeatherFeedClient client) => { client.IsStuck = true; });   // only to try it: break the feed
 app.Run();
 
 public sealed class WeatherFeedClient
@@ -115,7 +119,14 @@ public sealed class RenewFeedClientAction(WeatherFeedClient client) : IHealingAc
 }
 ```
 
-Homeostat starts in **dry-run**: it decides and logs, but acts on nothing.
+Run it, then break the feed from another terminal (in Windows PowerShell, write `curl.exe`):
+
+```bash
+dotnet run --urls http://localhost:5000
+curl -X POST http://localhost:5000/break
+```
+
+Homeostat starts in **dry-run**: it decides and logs, but acts on nothing. Within about 20 seconds the log shows:
 
 ```text
 warn: Condition weather-feed-down is active (source weather-feed, severity Unhealthy).
@@ -123,10 +134,19 @@ warn: [dry-run] Condition weather-feed-down: step 1/2 would execute RenewFeedCli
 warn: [dry-run] Condition weather-feed-down: step 2/2 would execute Turn on switch 'serve-cached-forecast'.
 ```
 
-When the decisions look right, let it act:
+When the decisions look right, let it act: add this line before `builder.Build()`, run it and break the feed again.
 
 ```csharp
 builder.Services.AddHomeostat(h => h.Configure(o => o.DryRun = false));
+```
+
+This time the feed works again on its own, and Homeostat has checked it:
+
+```text
+warn: Condition weather-feed-down is active (source weather-feed, severity Unhealthy).
+warn: Condition weather-feed-down: executing step 1/2 RenewFeedClientAction.
+info: Condition weather-feed-down cleared.
+info: Condition weather-feed-down: healed by RenewFeedClientAction.
 ```
 
 To start without writing conditions, one line registers the usual detectors (thread pool, memory, exceptions, and in a
@@ -165,10 +185,10 @@ system into conditions and plans. Project templates are available with
 
 ## Packages
 
-Reference only what you use. Every package targets .NET 10. `Homeostat.Grpc`, `Homeostat.EntityFrameworkCore`,
-`Homeostat.Caching`, `Homeostat.FeatureManagement`, `Homeostat.OpenFeature`, `Homeostat.Azure` and
-`Homeostat.Aspire.Hosting` are [previews](docs/versioning.md#stable-and-preview-packages): tested, but their API can
-still change in a minor version.
+Reference only what you use. Every package targets .NET 10 and runs on .NET 11 too. `Homeostat.Grpc`,
+`Homeostat.EntityFrameworkCore`, `Homeostat.Caching`, `Homeostat.FeatureManagement`, `Homeostat.OpenFeature`,
+`Homeostat.Azure` and `Homeostat.Aspire.Hosting` are [previews](docs/versioning.md#stable-and-preview-packages):
+tested, but their API can still change in a minor version.
 
 | Package | Adds |
 |---|---|
@@ -224,8 +244,8 @@ approved step of a plan instead of the first reaction.
 
 ## Production readiness
 
-- **Platforms**: .NET 10 (LTS). CI builds and tests on Linux, and tests on Windows; macOS is expected to work. See
-  [Platforms](docs/platforms.md) for the minimum versions of the client libraries.
+- **Platforms**: .NET 10 (LTS) and .NET 11. CI builds and tests on Linux, and tests on Windows; macOS is expected to
+  work. See [Platforms](docs/platforms.md) for the minimum versions of the client libraries.
 - **Overhead**: publishing a signal costs well under a microsecond and processing it does not allocate; see the
   [measurements](docs/performance.md).
 - **Trimming and Native AOT**: the libraries (except `Homeostat.Aspire.Hosting` and `Homeostat.EntityFrameworkCore`)

@@ -2,6 +2,7 @@ using Homeostat.Conditions;
 using Homeostat.Signals;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Homeostat.Engine;
 
@@ -24,6 +25,7 @@ internal sealed class HomeostatEngine : BackgroundService
     private readonly Diagnostics.ConditionHistory _history;
     private readonly SeasonalBaselineKeeper _keeper;
     private readonly Guardrails.HealingGroups _groups;
+    private readonly HomeostatOptions _options;
 
     public HomeostatEngine(
         SignalChannel channel,
@@ -40,8 +42,10 @@ internal sealed class HomeostatEngine : BackgroundService
         TimeProvider timeProvider,
         Diagnostics.ConditionHistory history,
         SeasonalBaselineKeeper keeper,
-        Guardrails.HealingGroups groups)
+        Guardrails.HealingGroups groups,
+        IOptions<HomeostatOptions> options)
     {
+        _options = options.Value;
         _groups = groups;
         _history = history;
         _keeper = keeper;
@@ -63,13 +67,27 @@ internal sealed class HomeostatEngine : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_conditions.Trackers.Count == 0)
+        var trackers = _conditions.Trackers;
+        if (trackers.Count == 0)
         {
             _logger.LogWarning("Homeostat started without any registered condition.");
         }
+        else
+        {
+            // Until something breaks Homeostat has nothing else to say: this line shows that it runs, and in which mode.
+            var plans = trackers.Count(t => t.Definition.Plan is not null);
+            if (_options.DryRun)
+            {
+                _logger.LogInformation("Homeostat started in dry-run: actions are logged, not executed. Conditions: {Conditions}, with a healing plan: {Plans}.", trackers.Count, plans);
+            }
+            else
+            {
+                _logger.LogInformation("Homeostat started with dry-run off: actions are executed. Conditions: {Conditions}, with a healing plan: {Plans}.", trackers.Count, plans);
+            }
+        }
 
         // Allowed (conditions can come from configuration later), but often a typo in a group name: said once.
-        var used = _conditions.Trackers.Select(t => t.Definition.Group).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var used = trackers.Select(t => t.Definition.Group).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var unused in _groups.Configured.Where(g => !used.Contains(g)).Order(StringComparer.Ordinal))
         {
             _logger.LogInformation("Healing group {Group} is configured, but no condition is in it yet.", unused);

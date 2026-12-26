@@ -168,6 +168,39 @@ public class EngineTests
         Assert.NotSame(first, scope.ServiceProvider.GetRequiredService<ConditionClearedVerifier>());
     }
 
+    // ---------------------------------------------------------------- startup
+
+    [Theory]
+    [InlineData(true, "Homeostat started in dry-run: actions are logged, not executed. Conditions: 2, with a healing plan: 1.")]
+    [InlineData(false, "Homeostat started with dry-run off: actions are executed. Conditions: 2, with a healing plan: 1.")]
+    public async Task Says_once_at_startup_that_it_runs_and_in_which_mode(bool dryRun, string expected)
+    {
+        var logs = new TestLogs();
+        await using var host = await HomeostatTestHost.StartAsync(
+            h => h
+                .AddCondition(Condition, c => c.ForSource(Source).Heal(p => p.With<RecordingAction>()))
+                .AddCondition("observed-only", c => c.ForSource("other")),
+            services => services.AddSingleton<Recorder>().AddSingleton<ILoggerProvider>(logs),
+            new HomeostatTestHostOptions { DryRun = dryRun });
+
+        // The line comes before the first signal is processed: once a condition is active, it has been written.
+        host.Publish("other", SignalSeverity.Unhealthy);
+        await host.WaitForConditionAsync("observed-only", ConditionStatus.Active);
+
+        Assert.Equal(expected, Assert.Single(logs.Messages(LogLevel.Information), m => m.StartsWith("Homeostat started", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Warns_at_startup_when_no_condition_is_registered()
+    {
+        var logs = new TestLogs();
+        await using var host = await HomeostatTestHost.StartAsync(_ => { }, services => services.AddSingleton<ILoggerProvider>(logs));
+
+        await PollyControlTests.WaitUntilAsync(() => logs.Contains(LogLevel.Warning, "Homeostat started without any registered condition."));
+
+        Assert.DoesNotContain(logs.Messages(LogLevel.Information), m => m.StartsWith("Homeostat started", StringComparison.Ordinal));
+    }
+
     // ---------------------------------------------------------------- clock skew
 
     [Fact]

@@ -186,7 +186,7 @@ What to use instead, or alongside:
   [Where the knowledge of your architecture goes](concepts.md#where-the-knowledge-of-your-architecture-goes).
 - **When nothing recurs.** Writing conditions and actions takes effort. If incidents are rare and always different,
   the starter presets (`AddWebApiDefaults`, `AddWorkerDefaults`) in observe-only mode may be all you need.
-- **Outside .NET 10.** Every package targets .NET 10. Applications on .NET Framework, .NET 8 or .NET 9 cannot use it.
+- **Before .NET 10.** Every package targets .NET 10. Applications on .NET Framework, .NET 8 or .NET 9 cannot use it.
 - **On Service Fabric repairs.** For cluster-level repairs on Service Fabric, FabricHealer is built for that platform.
 
 Homeostat is a release candidate (`1.0.0-rc.2`); see [Versioning](versioning.md) for what is stable and what is a

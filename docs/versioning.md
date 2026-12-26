@@ -91,7 +91,7 @@ changes, so stay on the latest minor version.
 
 ## .NET support
 
-- Homeostat targets **.NET 10**, a long-term support (LTS) release.
+- Homeostat targets **.NET 10**, a long-term support (LTS) release, and is also tested on **.NET 11**.
 - New .NET versions are supported as they are released; targets for them are added in minor versions.
 - A .NET version is no longer targeted once it has reached its end of support, and only in a major version.
 

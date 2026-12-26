@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Homeostat logs one line when it starts, with the number of conditions and healing plans and whether dry-run is on:
+  until now, an application where nothing was broken gave no sign that Homeostat was running.
+- .NET 11: CI runs the unit tests on it as well. The packages still target `net10.0`, which applications on .NET 11 use.
+
+### Changed
+
+- The `homeostat-webapi` template reacts to `POST /simulate/outage` within about 20 seconds: it took up to 90, because
+  the health checks ran every 30 seconds with a 30-second `SustainedFor`. Its comments say what to use in production.
+- The README quick start and [Getting started](docs/getting-started.md) have an endpoint that breaks the feed, so the
+  example shows a problem being healed.
+
+### Fixed
+
+- Projects created from the templates start on a machine that has .NET 11 and not .NET 10.
+
 ### Build
 
 - Dependencies: `StackExchange.Redis` 3.5.0, `MongoDB.Driver` 3.14.1, `RabbitMQ.Client` 7.3.0, `OpenFeature` 2.14.2

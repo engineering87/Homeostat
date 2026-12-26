@@ -30,7 +30,7 @@ The application listens on `http://localhost:5080`, with the Homeostat dashboard
 curl -X POST http://localhost:5080/simulate/outage
 ```
 
-After about 30 seconds of failed health checks, the condition activates. Homeostat starts in dry-run, so it only logs
+Within about 20 seconds of failed health checks, the condition activates. Homeostat starts in dry-run, so it only logs
 what it would do:
 
 ```text
@@ -43,8 +43,9 @@ warn: Homeostat.Engine.HealingRunner[0]
 ```
 
 Stop the application, start it with `dotnet run -- --Homeostat:DryRun=false` and make the provider fail again. This
-time Homeostat renews the client. Once the provider has been healthy for a minute, the condition clears and the run is
-reported as `healed by renew-client`. The condition, its plan and the endpoints are all in `Program.cs`. The worker
+time Homeostat renews the client. Once the provider has been healthy for 15 seconds, the condition clears and the run is
+reported as `healed by renew-client`. The template uses short times so that you can watch it work; its comments say
+what to start from in production. The condition, its plan and the endpoints are all in `Program.cs`. The worker
 template (`dotnet new homeostat-worker`) is described in [Tools](tools.md#project-templates).
 
 The rest of this page builds the same loop, step by step, in your own application.
@@ -135,8 +136,14 @@ Two details matter here:
 
 ## 5. Watch the dry-run
 
-Run the application and make the feed fail. Homeostat starts in **dry-run**: it detects the problem and logs what it
-would do, without doing it.
+To make the feed fail while you follow along, map an endpoint that breaks it, before `app.Run()`:
+
+```csharp
+app.MapPost("/break", (WeatherFeedClient client) => { client.IsStuck = true; });   // for this tutorial only
+```
+
+Run the application and call it (`curl -X POST http://localhost:5000/break`, with the port printed at startup).
+Homeostat starts in **dry-run**: it detects the problem and logs what it would do, without doing it.
 
 ```text
 warn: Homeostat.Engine.HomeostatEngine

@@ -8,10 +8,14 @@ client libraries its integration packages depend on, and Native AOT support per 
 | | Supported |
 |---|---|
 | Target framework | `net10.0` (.NET 10, long-term support) |
+| Runs on | .NET 10 and .NET 11: continuous integration runs the unit tests on both |
 | SDK to build the repository | .NET 10 SDK, 10.0.100 or a later feature band (`global.json`) |
 | Application types | ASP.NET Core, worker services and any application on the generic host (`Microsoft.Extensions.Hosting`) |
 
-.NET 8 and .NET 9 are not targeted: they reach end of support on November 10, 2026. New .NET versions are added as
+An application that targets `net11.0` references the same packages: NuGet uses their `net10.0` build. Native AOT is
+checked on .NET 10 only.
+
+.NET 8 and .NET 9 are not targeted: they reached end of support on November 10, 2026. New .NET versions are added as
 they are released; see [Versioning](versioning.md#net-support).
 
 ## Operating systems

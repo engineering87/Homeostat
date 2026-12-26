@@ -11,14 +11,15 @@ builder.Services.AddHealthChecks()
 builder.Services.AddHomeostat(h => h
     // Dry-run logs every decision without acting. Watch the logs, then set DryRun = false (here or in appsettings.json).
     .Configure(o => o.DryRun = builder.Configuration.GetValue("Homeostat:DryRun", true))
-    // Signals: health checks and the runtime.
-    .AddHealthCheckSignals()
+    // Signals: health checks and the runtime. Check more often than SustainedFor, or conditions activate late.
+    .AddHealthCheckSignals(o => o.Interval = TimeSpan.FromSeconds(5))
     .AddThreadPoolStarvationDetector()
-    // When the reference data provider fails for 30 seconds: renew the client, then serve the cached copy.
+    // When the reference data provider keeps failing: renew the client, then serve the cached copy.
+    // The times are short so that you can watch it work: in production, start from 30 seconds and 1 minute.
     .AddCondition("reference-data-down", c => c
         .ForSource("reference-data")
-        .SustainedFor(TimeSpan.FromSeconds(30))
-        .ClearAfter(TimeSpan.FromMinutes(1))
+        .SustainedFor(TimeSpan.FromSeconds(10))
+        .ClearAfter(TimeSpan.FromSeconds(15))
         .SuppressedBy("threadpool-starved")
         .Heal(p => p
             .With("renew-client", sp => sp.GetRequiredService<ReferenceDataClient>().Renew())
@@ -45,7 +46,7 @@ if (app.Environment.IsDevelopment())
     app.MapHomeostatControl(allowAnonymous: true);
     app.MapHomeostatDashboard(allowAnonymous: true);
 
-    // Try it: POST /simulate/outage makes the provider fail. In dry-run, Homeostat logs what it would do after 30 seconds.
+    // Try it: POST /simulate/outage makes the provider fail. In dry-run, Homeostat logs what it would do within about 20 seconds.
     app.MapPost("/simulate/outage", (ReferenceDataClient client) =>
     {
         client.SimulateOutage();

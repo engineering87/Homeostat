@@ -127,8 +127,8 @@ metrics.
 
 ### Which .NET versions are supported?
 
-.NET 10, a long-term support release. .NET 8 and .NET 9 reach end of support on November 10, 2026, so Homeostat
-does not target them. See [Platforms](platforms.md) for operating systems, client library versions and Native AOT,
+.NET 10, a long-term support release, and .NET 11: the packages target `net10.0` and are tested on both. .NET 8 and
+.NET 9 reached end of support on November 10, 2026, so Homeostat does not target them. See [Platforms](platforms.md) for operating systems, client library versions and Native AOT,
 and [Versioning](versioning.md) for how new .NET versions are adopted.
 
 ### Where does the name come from?

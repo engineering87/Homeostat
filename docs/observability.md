@@ -44,6 +44,8 @@ as the generic argument).
 | Error | `Healing run for condition {Condition} failed unexpectedly.` | Unexpected error |
 | Information | `Condition {Condition}: cleared before step {Step}; nothing more to do.` | Run ended with `ConditionCleared` |
 | Error | `Condition {Condition} failed to evaluate a signal from {Source}.` | A trigger or clear predicate threw |
+| Information | `Homeostat started in dry-run: actions are logged, not executed. Conditions: {Conditions}, with a healing plan: {Plans}.` | Once at startup, with dry-run on |
+| Information | `Homeostat started with dry-run off: actions are executed. Conditions: {Conditions}, with a healing plan: {Plans}.` | Once at startup, with dry-run off |
 | Warning | `Homeostat started without any registered condition.` | Configuration issue |
 | Information | `Healing group {Group} is configured, but no condition is in it yet.` | `ConfigureGroup` for a group no condition uses (once at startup) |
 | Warning | `Healing group {Group} paused on this instance; the store will take the pause when it answers.` | A group pause made while the store is unavailable |
