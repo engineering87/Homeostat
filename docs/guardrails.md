@@ -102,7 +102,7 @@ class checks them:
 | The store file is locked, or Redis is down at startup | The application starts; Homeostat fails closed and tries again (every 10 seconds). |
 | The store file, or the Redis pause record, cannot be read | Homeostat counts as paused (the record may have held a person's pause) and logs a critical error; a person resumes it on purpose. The unreadable file is set aside as `*.corrupt`. |
 | A condition in configuration is invalid | Logged as critical and skipped (`failOnInvalid: true` to stop instead). |
-| The instance that turned on a switch for a cluster plan stops or crashes | Another instance turns it off as soon as the condition is not active there. |
+| The instance that turned on a switch for a cluster plan stops or crashes | Another instance turns it off as soon as the condition is not active there: at once after a clean stop, after a crash once the claim has not been renewed for about 90 seconds (with the default settings, see [Persistence and clusters](persistence-and-clusters.md)). |
 | An action keeps its own condition active (for example, a paused consumer whose backlog grows) | `HoldAtMost` turns the switch off after a maximum time. |
 | An abandoned action is still running when the plan runs again | It is not started a second time: the step fails until the previous call ends. |
 | An action, compensating action or verifier never returns | Homeostat stops waiting at its timeout (twice the timeout plus `ClearAfter` for a verifier) and logs it. |

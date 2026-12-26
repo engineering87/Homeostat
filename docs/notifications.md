@@ -15,12 +15,13 @@ Every sink receives the same flat event, `HomeostatEvent`:
 | `timestamp` | `2030-01-01T10:00:30+00:00` | Always |
 | `application` | `weather-api` (from `HomeostatOptions.ApplicationName`) | Always |
 | `condition` | `weather-feed-down` | Always |
+| `group` | `reports` | Conditions in a [healing group](guardrails.md) |
 | `summary` | `Healing of 'weather-feed-down' ended: Healed after 1 step(s).` | Always |
 | `runId` | `3f2b9c0d...` | Step and run events |
 | `instance` | `weather-api-7d9f8` (the instance that ran the plan) | Run events |
 | `step` | `RenewFeedClientAction` | Step and approval events; run events with at least one step (the last step) |
 | `outcome` | `Healed`, `NotHealed`, `Approved`, ... | Run events, resolved approvals, and steps that were verified (the verification outcome) |
-| `error` | `Connection refused` | Failed steps |
+| `error` | `Connection refused` | Steps whose action or verifier failed |
 | `approvalId` | `5f0c...` | Approval events |
 | `expiresAt` | `2030-01-01T10:15:00+00:00` | Approval requests |
 | `by` | `on-call` | Approved or rejected requests, when the person is known |
@@ -108,11 +109,11 @@ Returning `null` is an error too.
 | `Headers` | none | Added to every request |
 
 Network errors, timeouts, `408`, `429` and `5xx` answers are retried after 2 seconds times the attempt number, or
-after the receiver's `Retry-After` (capped at one minute); other `4xx` answers are not retried, since the request
-itself is wrong. Failed deliveries are logged as warnings and dropped after the last attempt. Redirects are not
-followed, and the HTTP client's own request logging is removed, because webhook URLs often carry a secret. The HTTP
-client is a named `IHttpClientFactory` client (`WebhookOptions.HttpClientName`, `"Homeostat.Webhook"`), so you can add
-a proxy, certificates or handlers:
+after the receiver's `Retry-After` in seconds (capped at one minute); other `4xx` answers are not retried, since the
+request itself is wrong. Failed deliveries are logged as warnings and dropped after the last attempt. Redirects are
+not followed, even by an `HttpClientHandler` or `SocketsHttpHandler` that you set, and the HTTP client's own request
+logging is removed, because webhook URLs often carry a secret. The HTTP client is a named `IHttpClientFactory` client
+(`WebhookOptions.HttpClientName`, `"Homeostat.Webhook"`), so you can add a proxy, certificates or handlers:
 
 ```csharp
 builder.Services.AddHttpClient(WebhookOptions.HttpClientName)

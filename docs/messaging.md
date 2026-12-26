@@ -364,6 +364,7 @@ Notes:
   `localhost`. Set `o.Origin` to an allowed value, or add the origin there. Use a read-only monitoring user.
 - A read that the management API refuses (unknown MBean, missing attribute, access denied) fails the probe with an
   `ArtemisManagementException`; its type appears in the `error` tag of the signal and its message in the log.
+  An HTTP error (`401` for wrong credentials, for example) fails it with an `HttpRequestException`.
 - While paused, the loop stops receiving. Messages the client has already prefetched (its link credit) stay with it
   until the loop resumes, so keep the credit small for consumers you pause, or close and reopen the consumer from
   `PauseAsync` and `ResumeAsync` of your own `IPausableConsumer`.

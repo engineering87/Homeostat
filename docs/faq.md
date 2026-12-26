@@ -18,7 +18,7 @@ Work through this list in order:
 | When does it activate? | On the first triggering signal after `SustainedFor` has elapsed; a slow signal period delays activation (see [Conditions](conditions.md#how-long-sustainedfor)). |
 | Does the condition have a plan? | Without `Heal(...)` a condition is only observed. |
 | Is Homeostat paused? | `IHomeostatControl.IsPaused`. |
-| Is the condition suppressed? | `SuppressedBy` in the status endpoint or `GetConditions()`: its cause is active. |
+| Is the condition suppressed? | `SuppressedBy` in the status endpoint or `GetConditions()`: its cause is active, or was just triggered and is pending. |
 | Is a step waiting for approval? | `pendingApprovals` in the status endpoint, or `await IHomeostatApprovals.GetPendingAsync()`. |
 | Cooldown or budget? | Cooldown skips are logged at `Debug` (enable `Debug` for the `Homeostat` category); budget exhaustion is logged as an `Error`. |
 

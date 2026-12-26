@@ -601,7 +601,7 @@ How alerts become signals:
 | Firing, any other severity | `DefaultSeverity` (`Degraded`) |
 | Resolved | `Healthy` |
 | Value | Grafana: the value of `GrafanaValueKey` (for example `"B"`), or the only numeric value; Azure Monitor metric alerts: `metricValue` |
-| Tags | Labels of the worst firing series, `origin`, `status`, `fingerprint`, `firing` (number of firing series) |
+| Tags | Labels of the worst firing series, `origin`, `status`, `fingerprint`, `firing` (number of firing series); Azure Monitor: `origin`, `severity`, `signalType`, `monitoringService`, `alertId`, `essentialsVersion` |
 
 | `AlertIngestionOptions` | Default | Meaning |
 |---|---|---|
@@ -709,6 +709,7 @@ events.
 
 ```bash
 dotnet add package Homeostat.Polly
+dotnet add package Polly.Extensions      # AddResiliencePipeline, used below
 ```
 
 `Homeostat.Polly` connects Polly v8 resilience pipelines to switches: a plan can isolate a circuit breaker, and a

@@ -85,7 +85,7 @@ behind it are internal.
 
 Enums are written as names (`"Unhealthy"`, `"Healed"`), never as numbers, and property names in camel case. A signal
 value that is not a finite number (a detector may publish `double.NaN`) is written as the string `"NaN"`,
-`"Infinity"` or `"-Infinity"`, here and in the history, so one such value never makes the endpoint fail. The
+`"Infinity"` or `"-Infinity"` (the history records no value for it), so one such value never makes the endpoint fail. The
 shape of this document, and of the history and coverage documents below, is part of the public contract: fields
 are added in minor versions, never renamed or removed before a major version (see [Versioning](versioning.md)).
 
@@ -166,10 +166,10 @@ why it needs a policy too.
 | `POST /homeostat/switches/{name}/on?scope=instance` | Turns the switch on for the instance that answers only | `204`, or `400` for any other `scope` value |
 | `POST /homeostat/switches/{name}/off` | Turns a switch off, for the application and the instance that answers | `204` |
 
-The switch endpoints and the release endpoint answer `400` for a name that is longer than 200 characters or contains
-control characters; the group endpoints do too, and for a blank group name. A name with a slash (`feed/eu`) is sent escaped (`feed%2Feu`), as the dashboard and the CLI do;
-ASP.NET Core leaves `%2F` escaped in route values, so the endpoints decode it (only it: the other escapes are already
-decoded).
+The switch endpoints answer `400` for a name that is longer than 200 characters or contains control characters; the
+group endpoints do too, and for a blank group name; the release endpoint only for control characters. A name with a
+slash (`feed/eu`) is sent escaped (`feed%2Feu`), as the dashboard and the CLI do; ASP.NET Core leaves `%2F` escaped in
+route values, so the endpoints decode it (only it: the other escapes are already decoded).
 
 Pause, group pauses, approvals and switches are kept in the [store](persistence-and-clusters.md#shared-control-state). When the
 store cannot be reached, a change that lets Homeostat act (resume, resume a group, turn a switch on, answer an approval, release a

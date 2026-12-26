@@ -74,8 +74,9 @@ public static class HomeostatAzureExtensions
     /// refuses, so the plan escalates, when the app's last swap did not involve this slot, or was more than
     /// <paramref name="swappedWithin"/> ago (the problem is then unlikely to come from it), and when Homeostat has
     /// already swapped this slot back within that time: swapping again would bring back the version it removed. The
-    /// swap is asynchronous: the step completes when Azure accepts it. Needs <c>Microsoft.Web/sites/read</c> and
-    /// <c>Microsoft.Web/sites/slotsswap/action</c>, included in the Website Contributor role.
+    /// swap is asynchronous: the step completes when Azure accepts it. Needs <c>Microsoft.Web/sites/read</c>,
+    /// <c>Microsoft.Web/sites/slots/read</c> and <c>Microsoft.Web/sites/slotsswap/action</c>, included in the Website
+    /// Contributor role.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -116,8 +117,9 @@ public static class HomeostatAzureExtensions
                     $"Homeostat already swapped slot {slot} of {Name(site)} back: swapping again before {until:u} would bring back the version it removed.");
             }
 
-            // The last swap, as the app and the slot record it.
-            var swaps = new[]
+            // The app's last swap: the newest of those that the app and the slot record. A slot can still record its own
+            // swap after another slot went to production, so the newest is taken before looking at the slot it names.
+            var last = new[]
             {
                 await api.SendAsync(HttpMethod.Get, site, null, WebApiVersion, null, ct).ConfigureAwait(false),
                 await api.SendAsync(HttpMethod.Get, id, null, WebApiVersion, null, ct).ConfigureAwait(false),
@@ -125,16 +127,20 @@ public static class HomeostatAzureExtensions
                 .Select(s => s?["properties"]?["slotSwapStatus"])
                 .Select(s => (At: DateTimeOffset.TryParse(s?["timestampUtc"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null,
                     Source: s?["sourceSlotName"]?.GetValue<string>(), Destination: s?["destinationSlotName"]?.GetValue<string>()))
-                .Where(s => s.At is not null
-                    && (string.Equals(s.Source, slot, StringComparison.OrdinalIgnoreCase) || string.Equals(s.Destination, slot, StringComparison.OrdinalIgnoreCase)))
+                .Where(s => s.At is not null)
                 .OrderByDescending(s => s.At)
-                .ToList();
-            if (swaps.Count == 0)
+                .FirstOrDefault();
+            if (last.At is not { } swappedAt)
             {
-                throw new InvalidOperationException($"App Service {Name(site)} records no swap with slot {slot}: there is no release to swap back.");
+                throw new InvalidOperationException($"App Service {Name(site)} records no swap: there is no release to swap back.");
             }
 
-            var swappedAt = swaps[0].At!.Value;
+            if (!string.Equals(last.Source, slot, StringComparison.OrdinalIgnoreCase) && !string.Equals(last.Destination, slot, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"The last swap of App Service {Name(site)}, at {swappedAt:u}, did not involve slot {slot}: swapping it back would not undo the last release.");
+            }
+
             if (now - swappedAt > within)
             {
                 throw new InvalidOperationException(

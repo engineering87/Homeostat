@@ -162,7 +162,7 @@ positive is suppressed where it occurs, with its reason.
 - Public APIs must have XML documentation: missing comments are build warnings, and errors in CI.
 - New guardrail-relevant behavior must default to the safe option.
 - Check the change against the [design decisions](docs/decisions.md): a change that goes against one needs a new
-  argument in the pull request, and the decision, its guarding test and this page change together. Review findings
+  argument in the pull request, and the decision, its guarding test and that page change together. Review findings
   that contradict a decision are answered by pointing to it, so review cycles do not undo earlier fixes.
 - Update `CHANGELOG.md` under `[Unreleased]`.
 

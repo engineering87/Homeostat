@@ -260,7 +260,7 @@ Start in dry-run, then turn on actions one condition at a time.
 ## Documentation
 
 The [documentation index](docs/README.md) is organized as a path: [getting started](docs/getting-started.md),
-[concepts](docs/concepts.md), [two worked examples](docs/architecture-examples.md) from a system's architecture to its
+[concepts](docs/concepts.md), [three worked examples](docs/architecture-examples.md) from a system's architecture to its
 configuration, then reference pages for signals, conditions, healing plans, actions, guardrails,
 integrations, message brokers, cloud actions, endpoints, notifications, observability, configuration and testing,
 and [recipes](docs/recipes.md) for common scenarios.

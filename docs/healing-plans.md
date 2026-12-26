@@ -83,7 +83,8 @@ serves every user, purging a cache that is expensive to rebuild. Mark them, and 
    then runs the step normally (budget, timeout, verification).
 4. Rejected: the run stops with outcome `NotApproved`, without trying further steps, and the plan is **held**: it
    does not run again, not even after the cooldown, until the condition clears or someone
-   [releases the hold](#releasing-a-hold). A person has taken over.
+   [releases the hold](#releasing-a-hold). A person has taken over. This holds even if Homeostat was paused, or the
+   condition suppressed, while the request waited.
 5. Expired: the run stops with `NotApproved`; after the cooldown, a new triggering signal starts the plan again from
    the first step.
 6. Condition cleared while waiting: the request is withdrawn (`ApprovalStatus.Canceled`) and the run ends with

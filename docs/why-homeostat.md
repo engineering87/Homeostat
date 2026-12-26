@@ -29,8 +29,8 @@ Homeostat lets you write that runbook as code inside the application, and run it
   evidence that the previous one did not work, and stops when it cannot tell. A step can have a compensating action
   (`UndoWith`) that reverts it when it did not help.
 - **Approvals.** A risky step waits for a person (`RequireApproval`), who answers from the
-  [dashboard](aspnetcore.md#dashboard), Slack, Microsoft Teams, the [CLI](tools.md) or the API. Restarts and the
-  Kubernetes and Azure actions require approval by default.
+  [dashboard](aspnetcore.md#dashboard), Slack, Microsoft Teams, the [CLI](tools.md) or the API. Application
+  restarts and the Kubernetes and Azure actions require approval by default.
 - **Shared state across instances.** With a shared store such as Redis, the pause, switches, approvals, budget and
   history apply to every instance, and a plan marked `OncePerCluster()` runs on one instance at a time. See
   [Persistence and clusters](persistence-and-clusters.md).

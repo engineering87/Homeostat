@@ -34,9 +34,19 @@ Upgrading from 1.0.0-rc.2 needs no code changes: the public API is the same.
 ### Fixed
 
 - Projects created from the templates start on a machine that has .NET 11 and not .NET 10.
+- An approval rejected while Homeostat (or the healing group) was paused, or while the condition was suppressed, holds
+  the plan like any other rejection: the run ended as `Paused` or `Suppressed` without the hold, and the same step
+  could ask for approval again after the resume.
+- `RollbackAppServiceSwap` (`Homeostat.Azure`) refuses when another slot was swapped into production after this one:
+  the older swap that the slot still records made it swap back a slot that was not the last release.
+- The documentation matches the code again where a full review found differences: the permissions of
+  `RollbackAppServiceSwap`, a second process on the same store file, dry-run in replays and smaller points.
 
 ### Security
 
+- The webhook, Slack, Teams, PagerDuty and Opsgenie notifiers do not follow redirects even when the application sets its
+  own primary handler after `AddHomeostat` (the documented way to add a proxy): that handler had them on, so a redirect
+  could send the custom headers, secrets included, to another host.
 - `Homeostat.Aspire.Hosting` depends on `YamlDotNet` 18.1.2, which fixes the high-severity advisory
   GHSA-r5w3-c3gf-w53h: Aspire.Hosting 13.6.5 asks for 18.1.0.
 
@@ -48,8 +58,8 @@ Upgrading from 1.0.0-rc.2 needs no code changes: the public API is the same.
 - CI measures the code coverage of the library packages with the unit tests and publishes it on
   [Codecov](https://codecov.io/gh/engineering87/Homeostat), with a badge in the README. The upload signs in with the
   workflow's OIDC token, and never fails the build.
-- Package validation compares every package with 1.0.0-rc.2, the first version published, so a breaking change of the
-  public API fails the build.
+- Package validation compares every library package with 1.0.0-rc.2, the first version published, so a breaking change
+  of the public API fails the build.
 
 ## [1.0.0-rc.2] - 2026-12-04
 

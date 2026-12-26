@@ -127,10 +127,10 @@ file that cannot be read (bad JSON, or null records from a hand edit) is renamed
 empty but **paused**, with the reason `store file unreadable (set aside as ...)`, and logs a critical error: the file may
 have held a person's pause, so Homeostat does not act until a person resumes it on purpose. The new file with that
 pause is written before the old one is set aside; if it cannot be written, the store does not open and is tried again
-later. While open, the store holds an exclusive lock on `{path}.lock`: a second process opening the same file (the
-old and new process of a rolling deploy on a shared volume) fails at startup with a clear error instead of
-overwriting the other's state. Use a path that survives a restart (a volume, in a container) and that only the
-application's user can write.
+later. While open, the store holds an exclusive lock on `{path}.lock`. In a second process opening the same file (the
+old and new process of a rolling deploy on a shared volume) the application starts but Homeostat does not act: it logs
+a critical error and tries again every 10 seconds until the lock is free, instead of overwriting the other's state.
+Use a path that survives a restart (a volume, in a container) and that only the application's user can write.
 
 The file never loses a pause it holds (decision S8): a file edited by hand with two pauses of one group keeps the later
 decision, and one with more than 256 group pauses keeps them all (logged as critical; no other group can be paused until

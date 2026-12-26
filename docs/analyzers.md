@@ -62,7 +62,8 @@ public async Task ExecuteAsync(HealingContext context, CancellationToken cancell
 ```
 
 The token is canceled at the action timeout and when the application stops. An action that awaits work without it
-keeps running after its timeout, holding a concurrency slot and delaying shutdown. If the work really cannot be
+keeps running in the background after its timeout: Homeostat stops waiting for it but cannot stop it, and does not
+start the same step again until it ends. If the work really cannot be
 canceled, give the parameter a name that starts with `_` (`_` or `_cancellationToken`) to say so. The rule applies to `IHealingAction`
 implementations (their `ExecuteAsync`) and to inline actions with a `(context, cancellationToken)` lambda, when the body
 awaits something or, written with `=>`, returns the task of a call (`(ctx, ct) => client.RenewAsync()`, or a method
