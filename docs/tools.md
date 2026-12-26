@@ -10,7 +10,7 @@ pipeline, pause during a deployment, answer approvals, flip switches, send a sig
 recorded signals against a configuration offline.
 
 ```bash
-dotnet tool install --global Homeostat.Cli --prerelease
+dotnet tool install --global Homeostat.Cli
 
 export HOMEOSTAT_URL=https://weather-api.internal
 export HOMEOSTAT_TOKEN=...            # bearer token accepted by the endpoints' policy
@@ -113,7 +113,7 @@ homeostat status --fail-on-active    # fail the pipeline if something is still w
 ## Project templates
 
 ```bash
-dotnet new install Homeostat.Templates::1.0.0-rc.2   # a prerelease needs the explicit version until 1.0.0 ships
+dotnet new install Homeostat.Templates
 
 dotnet new homeostat-webapi -o Forecast.Api      # ASP.NET Core minimal API
 dotnet new homeostat-worker -o Ingest.Worker     # worker service

@@ -8,7 +8,7 @@
 dotnet add package Homeostat.Aspire.Hosting --prerelease   # in the app host project
 ```
 
-This package is a **preview**: it works and is tested, but its API can still change in a minor version (see [Stable and preview packages](https://github.com/engineering87/Homeostat/blob/main/docs/versioning.md#stable-and-preview-packages)), so `--prerelease` stays needed after 1.0.0.
+This package is a **preview**: it works and is tested, but its API can still change in a minor version (see [Stable and preview packages](https://github.com/engineering87/Homeostat/blob/main/docs/versioning.md#stable-and-preview-packages)), so it needs `--prerelease`.
 
 ## Example
 

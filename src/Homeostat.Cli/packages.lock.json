@@ -101,7 +101,7 @@
       "homeostat.testing": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
           "Microsoft.Extensions.Logging": "[10.0.15, )",
           "Microsoft.Extensions.TimeProvider.Testing": "[10.11.1, )"

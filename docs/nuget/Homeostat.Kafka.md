@@ -5,10 +5,8 @@ Apache Kafka for Homeostat, through Confluent.Kafka: consumer lag, broker connec
 ## Install
 
 ```bash
-dotnet add package Homeostat.Kafka --prerelease
+dotnet add package Homeostat.Kafka
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 

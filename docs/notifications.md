@@ -59,7 +59,7 @@ Every event becomes one line of JSON; null fields are omitted:
 
 ## Webhook notifier
 
-The webhook notifier is part of `Homeostat.Http` (`dotnet add package Homeostat.Http --prerelease`), like the incident
+The webhook notifier is part of `Homeostat.Http` (`dotnet add package Homeostat.Http`), like the incident
 and chat notifiers below:
 
 ```csharp

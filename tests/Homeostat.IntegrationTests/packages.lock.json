@@ -288,7 +288,7 @@
       "homeostat.artemis": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.15, )"
         }
       },
@@ -296,20 +296,20 @@
         "type": "Project",
         "dependencies": {
           "Confluent.Kafka": "[2.16.0, )",
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.mongodb": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "MongoDB.Driver": "[3.14.1, )"
         }
       },
       "homeostat.rabbitmq": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "RabbitMQ.Client": "[7.3.0, )"
         }
       },
@@ -317,7 +317,7 @@
         "type": "Project",
         "dependencies": {
           "Azure.Messaging.ServiceBus": "[7.21.0, )",
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "Azure.Messaging.ServiceBus": {

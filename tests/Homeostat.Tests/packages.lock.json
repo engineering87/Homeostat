@@ -516,11 +516,6 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
-      },
       "ZstdSharp.Port": {
         "type": "Transitive",
         "resolved": "0.7.3",
@@ -535,51 +530,52 @@
       "homeostat.artemis": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.aspire.hosting": {
         "type": "Project",
         "dependencies": {
-          "Aspire.Hosting": "[13.6.5, )"
+          "Aspire.Hosting": "[13.6.5, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "homeostat.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.azure": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.caching": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.cli": {
         "type": "Project",
         "dependencies": {
-          "Homeostat.Testing": "[1.0.0-rc.2, )",
+          "Homeostat.Testing": "[1.0.0, )",
           "System.CommandLine": "[2.0.14, )"
         }
       },
       "homeostat.entityframeworkcore": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )"
         }
       },
       "homeostat.featuremanagement": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Microsoft.FeatureManagement": "[4.8.0, )"
         }
       },
@@ -587,87 +583,87 @@
         "type": "Project",
         "dependencies": {
           "Grpc.Net.ClientFactory": "[2.85.0, )",
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.healthchecks": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.http": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.kafka": {
         "type": "Project",
         "dependencies": {
           "Confluent.Kafka": "[2.16.0, )",
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.kubernetes": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.mongodb": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "MongoDB.Driver": "[3.14.1, )"
         }
       },
       "homeostat.openfeature": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "OpenFeature": "[2.14.2, )"
         }
       },
       "homeostat.polly": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
       "homeostat.rabbitmq": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "RabbitMQ.Client": "[7.3.0, )"
         }
       },
       "homeostat.redis": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "StackExchange.Redis": "[3.5.0, )"
         }
       },
       "homeostat.samples.architectures": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
-          "Homeostat.Http": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )",
+          "Homeostat.Http": "[1.0.0, )"
         }
       },
       "homeostat.servicebus": {
         "type": "Project",
         "dependencies": {
           "Azure.Messaging.ServiceBus": "[7.21.0, )",
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.testing": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Microsoft.Extensions.TimeProvider.Testing": "[10.11.1, )"
         }
       },
@@ -792,6 +788,12 @@
         "requested": "[2.0.14, )",
         "resolved": "2.0.14",
         "contentHash": "15fyVO4aG6poR6IKmhM74zf7PUzaU6FZAGm2d3SQSO9yIyGAeo44e6t9qeKjjaqyMEqYdqcb2G1B0gpLoDU2cA=="
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }

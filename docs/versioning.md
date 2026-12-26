@@ -9,15 +9,13 @@ together with the same version number, so `Homeostat.Redis 1.2.0` always goes wi
 
 ## Current status
 
-The current version is **1.0.0-rc.2**, a release candidate. NuGet hides prerelease versions by default, so install
-the packages with `--prerelease` until 1.0.0 ships:
+The current version is **1.0.0**, the first stable release: the rules below apply to it and to every later version.
+Preview packages need `--prerelease`, because NuGet hides prerelease versions by default:
 
 ```bash
-dotnet add package Homeostat --prerelease
+dotnet add package Homeostat
+dotnet add package Homeostat.Grpc --prerelease   # a preview package
 ```
-
-During the release candidate, the public API changes only if a problem found in the candidate requires it; any such
-change is listed in the [changelog](https://github.com/engineering87/Homeostat/blob/main/CHANGELOG.md). From 1.0.0 the rules below apply.
 
 ## Stable and preview packages
 
@@ -30,8 +28,8 @@ Every package is released with every version, but not every package makes the sa
 
 A preview package becomes stable in a minor version, once it has been used in production and its API has settled; it
 then follows the rules below like the others. A stable package never goes back to preview. During a release candidate
-(`1.0.0-rc.2`) preview packages are numbered `1.0.0-preview.0.rc.2`, which sorts below `1.0.0-preview.1`, so the
-release is offered as an update to everyone who installed the candidate.
+(such as `1.0.0-rc.2`) preview packages are numbered `1.0.0-preview.0.rc.2`, which sorts below `1.0.0-preview.1`, so
+the release is offered as an update to everyone who installed the candidate.
 
 In the build, a project is a preview with `<HomeostatPreview>true</HomeostatPreview>`. `Directory.Build.targets` adds
 the suffix, and the release workflow sets the version from the tag (`-p:HomeostatVersion=1.2.0`).

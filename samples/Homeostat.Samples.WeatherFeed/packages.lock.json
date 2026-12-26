@@ -8,13 +8,13 @@
       "homeostat.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       },
       "homeostat.healthchecks": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )"
+          "Homeostat": "[1.0.0, )"
         }
       }
     }

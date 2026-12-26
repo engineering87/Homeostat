@@ -113,7 +113,7 @@ limit was lost with it. See [Actions](actions.md).
 // One instance, state in a file (written atomically after every change)
 .AddHomeostat(h => h.UseFileStore("data/homeostat.json"))
 
-// Several instances (dotnet add package Homeostat.Redis --prerelease). abortConnect=false (AbortOnConnectFail = false):
+// Several instances (dotnet add package Homeostat.Redis). abortConnect=false (AbortOnConnectFail = false):
 // the application starts while Redis is down, and the client reconnects in the background.
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect("redis:6379,abortConnect=false"));
 builder.Services.AddHomeostat(h => h.UseRedis(o => o.KeyPrefix = "weather-api:homeostat:"));

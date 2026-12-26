@@ -5,10 +5,8 @@ ASP.NET Core endpoints for Homeostat: a status endpoint with conditions, approva
 ## Install
 
 ```bash
-dotnet add package Homeostat.AspNetCore --prerelease
+dotnet add package Homeostat.AspNetCore
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 

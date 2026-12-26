@@ -80,14 +80,12 @@ hold the slots of the others, and can be paused alone (`POST /homeostat/groups/{
 
 ### Is it safe to use in production?
 
-The defaults are chosen for that: dry-run on, budget, cooldown, timeouts, one run at a time, kill
-switch, and no escalation without evidence. Start in dry-run, review the decisions, then enable
-actions one plan at a time, and review the [security guide](security.md).
-[Rolling out to production](production-rollout.md) describes the stages and when to move from one to the next. The
-current version is a release candidate for 1.0: the public API changes before 1.0.0 only if a problem found in the
-release candidate requires it, and from 1.0.0 the stable packages follow semantic versioning. Preview packages (gRPC,
-Entity Framework Core, caching, feature flags, Azure, Aspire) can still change in a minor version (see
-[Stable and preview packages](versioning.md#stable-and-preview-packages)).
+The defaults are chosen for that: dry-run on, budget, cooldown, timeouts, one run at a time, kill switch, and no
+escalation without evidence. Start in dry-run, review the decisions, then enable actions one plan at a time, and
+review the [security guide](security.md). [Rolling out to production](production-rollout.md) describes the stages and
+when to move from one to the next. The stable packages follow semantic versioning from 1.0.0. Preview packages (gRPC,
+Entity Framework Core, caching, feature flags, Azure, Aspire) can still change in a minor version (see [Stable and
+preview packages](versioning.md#stable-and-preview-packages)).
 
 ### What happens with several instances of my application?
 

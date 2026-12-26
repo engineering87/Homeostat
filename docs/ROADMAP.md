@@ -1,9 +1,8 @@
 # Roadmap
 
 What ships in Homeostat 1.0 and what is planned after it, organized in waves. Everything checked below ships in
-1.0.0, now available as a release candidate (`1.0.0-rc.2`); unchecked items arrive in minor versions under the
-compatibility rules of [Versioning](versioning.md). The roadmap is indicative and changes with feedback: open an issue
-to discuss priorities.
+1.0.0; unchecked items arrive in minor versions under the compatibility rules of [Versioning](versioning.md). The
+roadmap is indicative and changes with feedback: open an issue to discuss priorities.
 
 ## Core (1.0)
 
@@ -88,7 +87,7 @@ to discuss priorities.
 - [x] [Rolling out to production](production-rollout.md): stages from observation to automatic steps, with what to measure and when to move on; the scope of one application stated in [Why Homeostat](why-homeostat.md#scope-one-application)
 - [x] Trusted publishing to nuget.org: short-lived keys from the release workflow's identity, no stored API key
 - [x] [Stable and preview packages](versioning.md#stable-and-preview-packages): gRPC, Entity Framework Core, caching, feature flag, Azure and Aspire packages ship with a `-preview` suffix until they are proven in production
-- [ ] Package validation baseline set to the first published version (1.0.0-rc.2), once it is on NuGet
+- [x] Package validation against the latest version published on NuGet, starting from 1.0.0-rc.2
 - [ ] .NET Foundation application
 
 ## Out of scope

@@ -17,7 +17,7 @@ then let Homeostat act.
 Before writing any code, a project template shows the whole loop in a few minutes:
 
 ```bash
-dotnet new install Homeostat.Templates::1.0.0-rc.2
+dotnet new install Homeostat.Templates
 dotnet new homeostat-webapi --name TryHomeostat
 cd TryHomeostat
 dotnet run
@@ -53,14 +53,12 @@ The rest of this page builds the same loop, step by step, in your own applicatio
 ## 1. Install
 
 ```bash
-dotnet add package Homeostat --prerelease
-dotnet add package Homeostat.HealthChecks --prerelease
+dotnet add package Homeostat
+dotnet add package Homeostat.HealthChecks
 ```
 
-`--prerelease` is needed while the current version is a release candidate (`1.0.0-rc.2`); drop it once 1.0.0 is
-published. See [Versioning](versioning.md). The examples below need `using Homeostat;`,
-`using Homeostat.Healing;` (for `IHealingAction`) and `using Microsoft.Extensions.Diagnostics.HealthChecks;` (for
-the health check).
+The examples below need `using Homeostat;`, `using Homeostat.Healing;` (for `IHealingAction`) and `using
+Microsoft.Extensions.Diagnostics.HealthChecks;` (for the health check).
 
 ## 2. Have a health check
 
@@ -190,7 +188,7 @@ the first one is verified as **not healed**, or when the first action fails (thr
 
 ## 8. See what it is doing (optional)
 
-With the `Homeostat.AspNetCore` package (`dotnet add package Homeostat.AspNetCore --prerelease`), one line maps a
+With the `Homeostat.AspNetCore` package (`dotnet add package Homeostat.AspNetCore`), one line maps a
 status endpoint:
 
 ```csharp

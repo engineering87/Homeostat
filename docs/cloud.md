@@ -91,7 +91,7 @@ public sealed class RecycleWorkerProcessAction(SupervisorClient supervisor) : IH
 ## Kubernetes
 
 ```bash
-dotnet add package Homeostat.Kubernetes --prerelease
+dotnet add package Homeostat.Kubernetes
 ```
 
 `Homeostat.Kubernetes` adds steps that restart this pod, restart, roll back or scale a deployment, and cordon the

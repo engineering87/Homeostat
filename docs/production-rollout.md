@@ -134,7 +134,7 @@ such as a scaled or rolled-back deployment or a disabled Front Door origin, stay
 
 ## Tell us how it went
 
-Homeostat is a release candidate. Reports from real use decide what changes before 1.0: what activated when it
+Reports from real use decide what changes next: what activated when it
 should not have, what a plan did that you did not expect, which defaults you had to change. Open a
 [field report](https://github.com/engineering87/Homeostat/issues/new?template=field-report.yml). It asks for the
 stage you reached, the conditions and plans you used, and the numbers above. Leave out host names, credentials and

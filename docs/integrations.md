@@ -27,10 +27,9 @@ All snippets assume `builder.Services.AddHomeostat(h => ...)`. Conditions select
 [Conditions](conditions.md)). By default a condition triggers on `Unhealthy` signals: add
 `.WhenSeverityAtLeast(SignalSeverity.Degraded)` to act on `Degraded` ones too.
 
-Install each package with `dotnet add package <Package> --prerelease` while the current version is a release
-candidate. Preview packages carry a `-preview` suffix even on stable releases, so they always need `--prerelease`
-(see [Stable and preview packages](versioning.md#stable-and-preview-packages)). The [package index](packages.md) lists
-every package.
+Install each package with `dotnet add package <Package>`. Preview packages carry a `-preview` suffix, so they need
+`--prerelease` as well (see [Stable and preview packages](versioning.md#stable-and-preview-packages)). The [package
+index](packages.md) lists every package.
 
 ## Probes: any number as a signal
 
@@ -288,7 +287,7 @@ Notes:
 ## MongoDB
 
 ```bash
-dotnet add package Homeostat.MongoDB --prerelease
+dotnet add package Homeostat.MongoDB
 ```
 
 `Homeostat.MongoDB` watches a deployment through the driver (MongoDB.Driver 3): a ping, and the driver's own events,
@@ -352,7 +351,7 @@ Notes:
 ## Redis
 
 ```bash
-dotnet add package Homeostat.Redis --prerelease
+dotnet add package Homeostat.Redis
 ```
 
 `AddRedisSignals` watches the `IConnectionMultiplexer` registered in the container (your caching one, or, when the
@@ -548,7 +547,7 @@ default `MemoryCache` implementation: with another one the step fails.
 ## Alerts from your monitoring
 
 ```bash
-dotnet add package Homeostat.AspNetCore --prerelease
+dotnet add package Homeostat.AspNetCore
 ```
 
 Your monitoring already detects many problems; `MapHomeostatAlerts` lets Homeostat **heal** them. It maps endpoints
@@ -709,7 +708,7 @@ events.
 ## Polly: circuit isolation and game days
 
 ```bash
-dotnet add package Homeostat.Polly --prerelease
+dotnet add package Homeostat.Polly
 ```
 
 `Homeostat.Polly` connects Polly v8 resilience pipelines to switches: a plan can isolate a circuit breaker, and a

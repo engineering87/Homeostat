@@ -59,13 +59,11 @@ A run of the [weather feed sample](samples/Homeostat.Samples.WeatherFeed) with i
 
 ## Quick start
 
-Homeostat is a release candidate: add `--prerelease` until 1.0.0 is published.
-
 ```bash
 dotnet new web -o TryHomeostat
 cd TryHomeostat
-dotnet add package Homeostat --prerelease
-dotnet add package Homeostat.HealthChecks --prerelease
+dotnet add package Homeostat
+dotnet add package Homeostat.HealthChecks
 ```
 
 Replace `Program.cs` with this complete application: a health check reports a stuck weather feed, and Homeostat renews
@@ -161,7 +159,7 @@ The [getting started guide](docs/getting-started.md) walks through this step by 
 [`samples/`](samples) has a web API and a worker service ready to run, and
 [From architecture to configuration](docs/architecture-examples.md) shows how to turn what you know about your own
 system into conditions and plans. Project templates are available with
-`dotnet new install Homeostat.Templates::1.0.0-rc.2`.
+`dotnet new install Homeostat.Templates`.
 
 ## What it covers
 
@@ -269,8 +267,9 @@ and [recipes](docs/recipes.md) for common scenarios.
 
 ## Status
 
-Homeostat `1.0.0-rc.2` is a release candidate: the API is expected to be final, and changes before 1.0.0 will be
-limited to fixes found while it is tried. The [roadmap](docs/ROADMAP.md) lists what comes after 1.0.
+Homeostat `1.0.0` is the first stable release: the stable packages follow Semantic Versioning, and seven
+[preview packages](docs/versioning.md#stable-and-preview-packages) can still change in a minor version. The
+[roadmap](docs/ROADMAP.md) lists what comes next.
 Questions, ideas and stories of how you use it are welcome in the
 [discussions](https://github.com/engineering87/Homeostat/discussions); bugs go to the
 [issues](https://github.com/engineering87/Homeostat/issues).

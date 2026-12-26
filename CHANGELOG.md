@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+First stable release of Homeostat, a self-healing library for .NET: it notices when something in an application stays
+broken, runs a guarded healing plan and checks that the fix worked. [Getting started](docs/getting-started.md) shows it
+at work in a few minutes.
+
+From this version the stable packages follow [Semantic Versioning](docs/versioning.md) and install without
+`--prerelease`. Seven packages (gRPC, Entity Framework Core, caching, the two for feature flags, Azure and Aspire) are
+released as `1.0.0-preview.1`: they work and are tested, but their API can still change in a minor version.
+
+Upgrading from 1.0.0-rc.2 needs no code changes: the public API is the same.
+
 ### Added
 
 - Homeostat logs one line when it starts, with the number of conditions and healing plans and whether dry-run is on:
@@ -23,6 +35,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Projects created from the templates start on a machine that has .NET 11 and not .NET 10.
 
+### Security
+
+- `Homeostat.Aspire.Hosting` depends on `YamlDotNet` 18.1.2, which fixes the high-severity advisory
+  GHSA-r5w3-c3gf-w53h: Aspire.Hosting 13.6.5 asks for 18.1.0.
+
 ### Build
 
 - Dependencies: `StackExchange.Redis` 3.5.0, `MongoDB.Driver` 3.14.1, `RabbitMQ.Client` 7.3.0, `OpenFeature` 2.14.2
@@ -31,6 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - CI measures the code coverage of the library packages with the unit tests and publishes it on
   [Codecov](https://codecov.io/gh/engineering87/Homeostat), with a badge in the README. The upload signs in with the
   workflow's OIDC token, and never fails the build.
+- Package validation compares every package with 1.0.0-rc.2, the first version published, so a breaking change of the
+  public API fails the build.
 
 ## [1.0.0-rc.2] - 2026-12-04
 
@@ -823,5 +842,6 @@ repository (version `0.1.0` in the project files):
   registration runs on another thread; verify a release with the package attached to the GitHub release (nuget.org
   adds its own signature, so its copy differs from the attested one).
 
-[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.2...HEAD
+[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.2...v1.0.0
 [1.0.0-rc.2]: https://github.com/engineering87/Homeostat/releases/tag/v1.0.0-rc.2

@@ -189,8 +189,7 @@ What to use instead, or alongside:
 - **Before .NET 10.** Every package targets .NET 10. Applications on .NET Framework, .NET 8 or .NET 9 cannot use it.
 - **On Service Fabric repairs.** For cluster-level repairs on Service Fabric, FabricHealer is built for that platform.
 
-Homeostat is a release candidate (`1.0.0-rc.2`); see [Versioning](versioning.md) for what is stable and what is a
-preview package.
+See [Versioning](versioning.md) for what is stable and what is a preview package.
 
 See also: [Concepts](concepts.md) · [Guardrails](guardrails.md) · [Integrations](integrations.md) ·
 [Cloud and orchestrators](cloud.md) · [FAQ](faq.md)

@@ -5,10 +5,8 @@ RabbitMQ for Homeostat, through RabbitMQ.Client 7: queue depth, consumer count a
 ## Install
 
 ```bash
-dotnet add package Homeostat.RabbitMQ --prerelease
+dotnet add package Homeostat.RabbitMQ
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 

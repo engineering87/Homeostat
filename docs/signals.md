@@ -36,7 +36,7 @@ Severities are ordered (`Healthy < Degraded < Unhealthy`), so conditions can use
 
 ## Health checks as signals
 
-With the `Homeostat.HealthChecks` package (`dotnet add package Homeostat.HealthChecks --prerelease`), every
+With the `Homeostat.HealthChecks` package (`dotnet add package Homeostat.HealthChecks`), every
 registered health check becomes a signal source:
 
 ```csharp

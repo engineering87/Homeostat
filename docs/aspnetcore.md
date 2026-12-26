@@ -5,7 +5,7 @@ control endpoints to pause, resume, answer approval requests and flip switches, 
 and Teams approval endpoints. It also covers the Homeostat health check from `Homeostat.HealthChecks`.
 
 ```bash
-dotnet add package Homeostat.AspNetCore --prerelease
+dotnet add package Homeostat.AspNetCore
 ```
 
 ```csharp
