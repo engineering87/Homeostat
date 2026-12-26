@@ -113,8 +113,8 @@ Console.WriteLine(report.ToText());
 //   ...
 ```
 
-A replay **never acts**: it runs in dry-run (enforced after your configuration, so code that turns it off fails the
-replay), on simulated time that follows the signal timestamps, with an in-memory store and coordinator, and it removes
+A replay **never acts**: it runs in dry-run (enforced after your configuration, so `DryRun = false` there is
+ignored), on simulated time that follows the signal timestamps, with an in-memory store and coordinator, and it removes
 detectors, notifiers, the audit log, logging providers and every other hosted service that the configuration registers;
 its runs emit no traces or metrics. You can pass the same configuration code as the application.
 

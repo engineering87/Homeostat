@@ -15,7 +15,7 @@ internal sealed class SignalSeries(TimeSpan window)
     /// <summary>
     /// Points kept in a window at most (about): a source that publishes faster than one point every
     /// window / <see cref="MaxPoints"/> keeps the latest value of each such interval, so memory per condition stays
-    /// bounded (about 128 KB) whatever the signal rate. 8,192 points remain far more than a trend or an anomaly needs.
+    /// bounded (a few hundred KB) whatever the signal rate. 8,192 points remain far more than a trend or an anomaly needs.
     /// </summary>
     internal const int MaxPoints = 8192;
 

@@ -46,7 +46,7 @@ flowchart LR
 | `HomeostatEngine` | A `BackgroundService`, the only reader of the channel. It records the signal (when `AddSignalRecording` is on), feeds every relevant condition tracker, and hands activations to the runner |
 | `ConditionSet` | One `ConditionTracker` per condition, validated as a whole; composite conditions are evaluated after the conditions they depend on |
 | `ConditionReloader` | Rebuilds the conditions defined in configuration when it changes, keeping the state of conditions whose definition did not change |
-| `HealingRunner` | Applies the guardrails, runs plans on the thread pool, asks for approvals, consumes the budget, runs actions and verifiers, and records the outcome. It orchestrates parts with one job each: `RunAdmission` (pause, suppression, cooldown and hold, before a run and before each step), `ClusterLeaseKeeper`, `ApprovalGate`, `ActionBudgets`, `StepExecutor` (action, verifier and compensation, every call bounded by `BoundedInvoker`), `SwitchClaims`, `RunRecorder` and `HealingTelemetry`. They all log as `Homeostat.Engine.HealingRunner` |
+| `HealingRunner` | Applies the guardrails, runs plans on the thread pool, asks for approvals, consumes the budget, runs actions and verifiers, and records the outcome. It orchestrates parts with one job each: `RunAdmission` (pause and suppression before a run and before each step; cooldown and hold before a run), `ClusterLeaseKeeper`, `ApprovalGate`, `ActionBudgets`, `StepExecutor` (action, verifier and compensation, every call bounded by `BoundedInvoker`), `SwitchClaims`, `RunRecorder` and `HealingTelemetry`. They all log as `Homeostat.Engine.HealingRunner` |
 | `IHomeostatStore` | Plan state (cooldown, backoff, hold), action budget, run history, condition history, documents and the control state (pause, application switches, approval requests). In memory by default; file and Redis stores are built in |
 | `IHomeostatCoordinator` | Leases that make `OncePerCluster()` plans run on one instance at a time. In process by default; Redis for real clusters |
 | `IHomeostatSwitches` | Named flags that plans turn on and code reads, for the application (in the store) or for one instance. Pausable consumers, the feature flag integrations and Polly circuit isolation follow switches through the `Changed` event |
@@ -58,18 +58,19 @@ flowchart LR
 ```text
 HealingRunner.TryStart(condition, triggering signal)
   guardrails: paused (kill switch, timed pause, maintenance window)? suppressed? already running?
-  store: plan state → cooldown, backoff, hold          (store unavailable → do not start: fail closed)
   OncePerCluster: coordinator lease                     (not acquired → the plan runs elsewhere)
+  store: plan state → cooldown, backoff, hold          (store unavailable → do not start: fail closed)
   run (background task, at most MaxConcurrentHealings)
     Adaptive: order the steps by measured success, approval steps as barriers
     dry-run? → log every step that would run, stop (outcome DryRun)
     for each step:
       paused / suppressed / condition cleared? → stop
-      approval required? → wait (slot released) → stop if rejected or expired
+      approval required? → wait (slot released) → rejected: stop and hold the plan, even if paused meanwhile;
+                           paused / suppressed / cleared meanwhile, or expired: stop
       budget (store) → action (own DI scope, timeout) → verifier
         Healed → stop
         NotHealed → compensate (UndoWith; not blocked by pause, maintenance windows or budget) → next step
-        action timed out → compensate → next step
+        action timed out → compensate → next step      (action still running → no compensation, stop: Failed)
         action threw → next step
         Inconclusive, or a verifier error → stop
       cluster lease lost? → stop before the next step (outcome Canceled)
@@ -138,10 +139,10 @@ See [Persistence and clusters](persistence-and-clusters.md) for writing a store 
   waiting for approval gives its slot back.
 - Condition events reach observers on the engine loop, step and run events on the run's thread: observers must be
   thread-safe and fast. Sinks only enqueue there and write on their own background task.
-- Detectors run sequentially on the detector loop. Each call is bounded (the detection interval, at least 30
-  seconds): a detector that does not complete in time is skipped until it does, and the others keep running. Probes
-  run their calls concurrently, each with its own scope and timeout, and never more than one call per probe at a
-  time.
+- Detectors run concurrently, never more than one call per detector at a time. Each call is bounded (the detection
+  interval, at least 30 seconds): a detector that does not complete in time is skipped until it does, and the others
+  keep running. Probes run their calls concurrently, each with its own scope and timeout, and never more than one call
+  per probe at a time.
 
 See also: [Concepts](concepts.md) · [Persistence and clusters](persistence-and-clusters.md) ·
 [Observability](observability.md)

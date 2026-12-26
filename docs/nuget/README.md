@@ -9,11 +9,9 @@ not healed (escalate to the next step) or inconclusive (stop and leave it to a h
 ## Install
 
 ```bash
-dotnet add package Homeostat --prerelease
-dotnet add package Homeostat.HealthChecks --prerelease   # health checks as signals, used below
+dotnet add package Homeostat
+dotnet add package Homeostat.HealthChecks   # health checks as signals, used below
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 
@@ -105,6 +103,6 @@ lists every package with its install command.
 - [Getting started in 5 minutes](https://github.com/engineering87/Homeostat/blob/main/docs/getting-started.md)
 - [Source code and samples](https://github.com/engineering87/Homeostat)
 - [Versioning and support](https://github.com/engineering87/Homeostat/blob/main/docs/versioning.md): semantic versioning
-  from 1.0.0; this release candidate changes only if a problem found in it requires it.
+  from 1.0.0; preview packages can change in a minor version.
 
 MIT licensed.

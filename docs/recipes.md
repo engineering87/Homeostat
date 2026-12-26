@@ -268,7 +268,8 @@ To test the whole loop (condition, plan, verification), use `HomeostatTestHost`:
 
 - [`samples/Homeostat.Samples.WeatherFeed`](https://github.com/engineering87/Homeostat/tree/main/samples/Homeostat.Samples.WeatherFeed): an ASP.NET Core application
   with a health check, an escalating plan, approvals and the endpoints.
-- [From architecture to configuration](architecture-examples.md): two systems, a forecast API and a telemetry ingestion
-  service, configured from what their teams know about them, with the tests that check each decision.
+- [From architecture to configuration](architecture-examples.md): three systems, a forecast API, a telemetry
+  ingestion service and a modular monolith, configured from what their teams know about them, with the tests that
+  check each decision.
 - [`samples/Homeostat.Samples.Worker`](https://github.com/engineering87/Homeostat/tree/main/samples/Homeostat.Samples.Worker): a worker service without ASP.NET Core,
   with a restartable background service.

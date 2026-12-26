@@ -17,7 +17,7 @@ then let Homeostat act.
 Before writing any code, a project template shows the whole loop in a few minutes:
 
 ```bash
-dotnet new install Homeostat.Templates::1.0.0-rc.2
+dotnet new install Homeostat.Templates
 dotnet new homeostat-webapi --name TryHomeostat
 cd TryHomeostat
 dotnet run
@@ -30,7 +30,7 @@ The application listens on `http://localhost:5080`, with the Homeostat dashboard
 curl -X POST http://localhost:5080/simulate/outage
 ```
 
-After about 30 seconds of failed health checks, the condition activates. Homeostat starts in dry-run, so it only logs
+Within about 20 seconds of failed health checks, the condition activates. Homeostat starts in dry-run, so it only logs
 what it would do:
 
 ```text
@@ -43,8 +43,9 @@ warn: Homeostat.Engine.HealingRunner[0]
 ```
 
 Stop the application, start it with `dotnet run -- --Homeostat:DryRun=false` and make the provider fail again. This
-time Homeostat renews the client. Once the provider has been healthy for a minute, the condition clears and the run is
-reported as `healed by renew-client`. The condition, its plan and the endpoints are all in `Program.cs`. The worker
+time Homeostat renews the client. Once the provider has been healthy for 15 seconds, the condition clears and the run is
+reported as `healed by renew-client`. The template uses short times so that you can watch it work; its comments say
+what to start from in production. The condition, its plan and the endpoints are all in `Program.cs`. The worker
 template (`dotnet new homeostat-worker`) is described in [Tools](tools.md#project-templates).
 
 The rest of this page builds the same loop, step by step, in your own application.
@@ -52,14 +53,12 @@ The rest of this page builds the same loop, step by step, in your own applicatio
 ## 1. Install
 
 ```bash
-dotnet add package Homeostat --prerelease
-dotnet add package Homeostat.HealthChecks --prerelease
+dotnet add package Homeostat
+dotnet add package Homeostat.HealthChecks
 ```
 
-`--prerelease` is needed while the current version is a release candidate (`1.0.0-rc.2`); drop it once 1.0.0 is
-published. See [Versioning](versioning.md). The examples below need `using Homeostat;`,
-`using Homeostat.Healing;` (for `IHealingAction`) and `using Microsoft.Extensions.Diagnostics.HealthChecks;` (for
-the health check).
+The examples below need `using Homeostat;`, `using Homeostat.Healing;` (for `IHealingAction`) and `using
+Microsoft.Extensions.Diagnostics.HealthChecks;` (for the health check).
 
 ## 2. Have a health check
 
@@ -135,8 +134,14 @@ Two details matter here:
 
 ## 5. Watch the dry-run
 
-Run the application and make the feed fail. Homeostat starts in **dry-run**: it detects the problem and logs what it
-would do, without doing it.
+To make the feed fail while you follow along, map an endpoint that breaks it, before `app.Run()`:
+
+```csharp
+app.MapPost("/break", (WeatherFeedClient client) => { client.IsStuck = true; });   // for this tutorial only
+```
+
+Run the application and call it (`curl -X POST http://localhost:5000/break`, with the port printed at startup).
+Homeostat starts in **dry-run**: it detects the problem and logs what it would do, without doing it.
 
 ```text
 warn: Homeostat.Engine.HomeostatEngine
@@ -183,7 +188,7 @@ the first one is verified as **not healed**, or when the first action fails (thr
 
 ## 8. See what it is doing (optional)
 
-With the `Homeostat.AspNetCore` package (`dotnet add package Homeostat.AspNetCore --prerelease`), one line maps a
+With the `Homeostat.AspNetCore` package (`dotnet add package Homeostat.AspNetCore`), one line maps a
 status endpoint:
 
 ```csharp

@@ -6,6 +6,61 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+First stable release of Homeostat, a self-healing library for .NET: it notices when something in an application stays
+broken, runs a guarded healing plan and checks that the fix worked. [Getting started](docs/getting-started.md) shows it
+at work in a few minutes.
+
+From this version the stable packages follow [Semantic Versioning](docs/versioning.md) and install without
+`--prerelease`. Seven packages (gRPC, Entity Framework Core, caching, the two for feature flags, Azure and Aspire) are
+released as `1.0.0-preview.1`: they work and are tested, but their API can still change in a minor version.
+
+Upgrading from 1.0.0-rc.2 needs no code changes: the public API is the same.
+
+### Added
+
+- Homeostat logs one line when it starts, with the number of conditions and healing plans and whether dry-run is on:
+  until now, an application where nothing was broken gave no sign that Homeostat was running.
+- .NET 11: CI runs the unit tests on it as well. The packages still target `net10.0`, which applications on .NET 11 use.
+
+### Changed
+
+- The `homeostat-webapi` template reacts to `POST /simulate/outage` within about 20 seconds: it took up to 90, because
+  the health checks ran every 30 seconds with a 30-second `SustainedFor`. Its comments say what to use in production.
+- The README quick start and [Getting started](docs/getting-started.md) have an endpoint that breaks the feed, so the
+  example shows a problem being healed.
+
+### Fixed
+
+- Projects created from the templates start on a machine that has .NET 11 and not .NET 10.
+- An approval rejected while Homeostat (or the healing group) was paused, or while the condition was suppressed, holds
+  the plan like any other rejection: the run ended as `Paused` or `Suppressed` without the hold, and the same step
+  could ask for approval again after the resume.
+- `RollbackAppServiceSwap` (`Homeostat.Azure`) refuses when another slot was swapped into production after this one:
+  the older swap that the slot still records made it swap back a slot that was not the last release.
+- The documentation matches the code again where a full review found differences: the permissions of
+  `RollbackAppServiceSwap`, a second process on the same store file, dry-run in replays and smaller points.
+
+### Security
+
+- The webhook, Slack, Teams, PagerDuty and Opsgenie notifiers do not follow redirects even when the application sets its
+  own primary handler after `AddHomeostat` (the documented way to add a proxy): that handler had them on, so a redirect
+  could send the custom headers, secrets included, to another host.
+- `Homeostat.Aspire.Hosting` depends on `YamlDotNet` 18.1.2, which fixes the high-severity advisory
+  GHSA-r5w3-c3gf-w53h: Aspire.Hosting 13.6.5 asks for 18.1.0.
+
+### Build
+
+- Dependencies: `StackExchange.Redis` 3.5.0, `MongoDB.Driver` 3.14.1, `RabbitMQ.Client` 7.3.0, `OpenFeature` 2.14.2
+  and `Microsoft.Extensions.TimeProvider.Testing` 10.11.1, with the lock files. The minimum versions in
+  [Platforms](docs/platforms.md) now match the versions the packages are built against.
+- CI measures the code coverage of the library packages with the unit tests and publishes it on
+  [Codecov](https://codecov.io/gh/engineering87/Homeostat), with a badge in the README. The upload signs in with the
+  workflow's OIDC token, and never fails the build.
+- Package validation compares every library package with 1.0.0-rc.2, the first version published, so a breaking change
+  of the public API fails the build.
+
 ## [1.0.0-rc.2] - 2026-12-04
 
 Second release candidate, and the first one published: 1.0.0-rc.1 was never published, so everything listed under it
@@ -797,5 +852,6 @@ repository (version `0.1.0` in the project files):
   registration runs on another thread; verify a release with the package attached to the GitHub release (nuget.org
   adds its own signature, so its copy differs from the attested one).
 
-[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.2...HEAD
+[Unreleased]: https://github.com/engineering87/Homeostat/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/engineering87/Homeostat/compare/v1.0.0-rc.2...v1.0.0
 [1.0.0-rc.2]: https://github.com/engineering87/Homeostat/releases/tag/v1.0.0-rc.2

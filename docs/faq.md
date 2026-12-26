@@ -18,7 +18,7 @@ Work through this list in order:
 | When does it activate? | On the first triggering signal after `SustainedFor` has elapsed; a slow signal period delays activation (see [Conditions](conditions.md#how-long-sustainedfor)). |
 | Does the condition have a plan? | Without `Heal(...)` a condition is only observed. |
 | Is Homeostat paused? | `IHomeostatControl.IsPaused`. |
-| Is the condition suppressed? | `SuppressedBy` in the status endpoint or `GetConditions()`: its cause is active. |
+| Is the condition suppressed? | `SuppressedBy` in the status endpoint or `GetConditions()`: its cause is active, or was just triggered and is pending. |
 | Is a step waiting for approval? | `pendingApprovals` in the status endpoint, or `await IHomeostatApprovals.GetPendingAsync()`. |
 | Cooldown or budget? | Cooldown skips are logged at `Debug` (enable `Debug` for the `Homeostat` category); budget exhaustion is logged as an `Error`. |
 
@@ -80,14 +80,12 @@ hold the slots of the others, and can be paused alone (`POST /homeostat/groups/{
 
 ### Is it safe to use in production?
 
-The defaults are chosen for that: dry-run on, budget, cooldown, timeouts, one run at a time, kill
-switch, and no escalation without evidence. Start in dry-run, review the decisions, then enable
-actions one plan at a time, and review the [security guide](security.md).
-[Rolling out to production](production-rollout.md) describes the stages and when to move from one to the next. The
-current version is a release candidate for 1.0: the public API changes before 1.0.0 only if a problem found in the
-release candidate requires it, and from 1.0.0 the stable packages follow semantic versioning. Preview packages (gRPC,
-Entity Framework Core, caching, feature flags, Azure, Aspire) can still change in a minor version (see
-[Stable and preview packages](versioning.md#stable-and-preview-packages)).
+The defaults are chosen for that: dry-run on, budget, cooldown, timeouts, one run at a time, kill switch, and no
+escalation without evidence. Start in dry-run, review the decisions, then enable actions one plan at a time, and
+review the [security guide](security.md). [Rolling out to production](production-rollout.md) describes the stages and
+when to move from one to the next. The stable packages follow semantic versioning from 1.0.0. Preview packages (gRPC,
+Entity Framework Core, caching, feature flags, Azure, Aspire) can still change in a minor version (see [Stable and
+preview packages](versioning.md#stable-and-preview-packages)).
 
 ### What happens with several instances of my application?
 
@@ -127,8 +125,8 @@ metrics.
 
 ### Which .NET versions are supported?
 
-.NET 10, a long-term support release. .NET 8 and .NET 9 reach end of support on November 10, 2026, so Homeostat
-does not target them. See [Platforms](platforms.md) for operating systems, client library versions and Native AOT,
+.NET 10, a long-term support release, and .NET 11: the packages target `net10.0` and are tested on both. .NET 8 and
+.NET 9 reached end of support on November 10, 2026, so Homeostat does not target them. See [Platforms](platforms.md) for operating systems, client library versions and Native AOT,
 and [Versioning](versioning.md) for how new .NET versions are adopted.
 
 ### Where does the name come from?

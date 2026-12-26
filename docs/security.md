@@ -142,7 +142,8 @@ The full role is in [Cloud and orchestrators](cloud.md#permissions).
 - Give the managed identity a role assignment **scoped to the resource** the action targets (the App Service site,
   the virtual machine, the Front Door profile), not to the resource group or subscription.
 - Use the narrowest built-in role: Website Contributor, Virtual Machine Contributor, CDN Profile Contributor; or a
-  custom role with only the actions (`Microsoft.Web/sites/restart/action`, `Microsoft.Web/sites/slotsswap/action`, ...) that the plans call.
+  custom role with only the operations that the plans call (`Microsoft.Web/sites/restart/action`, for example; the swap
+  and the Front Door steps also read the resource, see [Cloud and orchestrators](cloud.md)).
 - `AzureResourceManager` can call any operation the identity is allowed: review each one, and keep
   `requireApproval: true`.
 

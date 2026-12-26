@@ -35,11 +35,14 @@ A part of the runner can also be tested on its own: build it with the real servi
 ## Coverage
 
 ```bash
-dotnet test tests/Homeostat.Tests --collect "Code Coverage;Format=cobertura" --results-directory TestResults
+dotnet test tests/Homeostat.Tests --settings tests/coverage.runsettings --results-directory TestResults
 ```
 
-The collector comes with `Microsoft.NET.Test.Sdk`; nothing to install. The report is a Cobertura XML file under
-`TestResults/`.
+The collector comes with `Microsoft.NET.Test.Sdk`; nothing to install. [`coverage.runsettings`](../coverage.runsettings)
+measures the library packages only (not the tests, samples or generated code). The report is a Cobertura XML file under
+`TestResults/`. CI runs the tests the same way and uploads the report to
+[Codecov](https://codecov.io/gh/engineering87/Homeostat): the Redis tests run there against a real server, so the
+coverage of `Homeostat.Redis` is higher than on a machine without one.
 
 ## Mutation testing
 

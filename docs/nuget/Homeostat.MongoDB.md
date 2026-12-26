@@ -5,10 +5,8 @@ MongoDB for Homeostat, through MongoDB.Driver 3: ping latency, primary availabil
 ## Install
 
 ```bash
-dotnet add package Homeostat.MongoDB --prerelease
+dotnet add package Homeostat.MongoDB
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 

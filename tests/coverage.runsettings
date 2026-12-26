@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Code coverage of the library packages, measured by the unit tests with Microsoft's code coverage collector (it comes
+  with Microsoft.NET.Test.Sdk: no extra package). CI uploads the Cobertura report to Codecov.
+
+  How to run it locally: tests/Homeostat.Tests/README.md, section Coverage. The report is
+  TestResults/<run>/*.cobertura.xml.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <CodeCoverage>
+            <!-- The packages only: not the tests, the samples, the benchmarks or the third-party libraries. -->
+            <ModulePaths>
+              <Include>
+                <ModulePath>.*[\\/]Homeostat(\.[A-Za-z]+)*\.dll$</ModulePath>
+              </Include>
+              <Exclude>
+                <ModulePath>.*[\\/]Homeostat\.(Tests|IntegrationTests|AotSmoke|Benchmarks|Samples(\.[A-Za-z]+)*)\.dll$</ModulePath>
+              </Exclude>
+            </ModulePaths>
+            <!-- Code written by source generators (regular expressions, JSON, logging) is not Homeostat's code. -->
+            <Attributes>
+              <Exclude>
+                <Attribute>^System\.CodeDom\.Compiler\.GeneratedCodeAttribute$</Attribute>
+                <Attribute>^System\.Diagnostics\.CodeAnalysis\.ExcludeFromCodeCoverageAttribute$</Attribute>
+              </Exclude>
+            </Attributes>
+            <Sources>
+              <Exclude>
+                <Source>.*[\\/]obj[\\/].*</Source>
+              </Exclude>
+            </Sources>
+          </CodeCoverage>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

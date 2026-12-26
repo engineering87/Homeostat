@@ -162,7 +162,7 @@ positive is suppressed where it occurs, with its reason.
 - Public APIs must have XML documentation: missing comments are build warnings, and errors in CI.
 - New guardrail-relevant behavior must default to the safe option.
 - Check the change against the [design decisions](docs/decisions.md): a change that goes against one needs a new
-  argument in the pull request, and the decision, its guarding test and this page change together. Review findings
+  argument in the pull request, and the decision, its guarding test and that page change together. Review findings
   that contradict a decision are answered by pointing to it, so review cycles do not undo earlier fixes.
 - Update `CHANGELOG.md` under `[Unreleased]`.
 
@@ -189,8 +189,10 @@ How the project is run, decided and handed over is described in [GOVERNANCE.md](
 
 Maintainers only.
 
-1. Move the `[Unreleased]` entries of `CHANGELOG.md` under a new version heading, `## [1.0.0] - <date>`: that section
-   becomes the release notes, and the `Release` workflow stops, before publishing anything, when the version has none.
+1. Set the version in `Directory.Build.props` (`HomeostatVersion`), restore the solution and
+   `tests/Homeostat.IntegrationTests`, and commit the lock files, which record it. Move the `[Unreleased]` entries of
+   `CHANGELOG.md` under a new version heading, `## [1.0.0] - <date>`: that section becomes the release notes, and the
+   `Release` workflow stops, before publishing anything, when the version has none.
 2. Merge `develop` into `main` with a pull request (squash merge, so `main` gets one commit named by the pull
    request title; the commit lint checks the title, and the commits were checked when they reached `develop`).
 3. Tag `main` with the version, either way:
@@ -229,9 +231,10 @@ so no API key is stored. Set it up once:
   can take a few days, and it needs the account that owns the packages: ask for it right after the first release.
 
 After each release, set `PackageValidationBaselineVersion` in `Directory.Build.props` to the version just published
-(the first is `1.0.0-rc.2`; preview packages compare with their own version of it, `1.0.0-preview.0.rc.2`, or
-`1.0.0-preview.1` for a baseline `1.0.0`, by themselves), so that accidental breaking changes fail the build. A package added after that release has no baseline yet: set
-`<EnablePackageValidation>false</EnablePackageValidation>` in its project until it has been published once.
+(preview packages compare with their own version of it, `1.0.0-preview.0.rc.2`, or `1.0.0-preview.1` for a baseline
+`1.0.0`, by themselves), so that accidental breaking changes fail the build. A package added after that release has no
+baseline yet: set `<EnablePackageValidation>false</EnablePackageValidation>` in its project until it has been
+published once.
 
 Notes for dependencies:
 

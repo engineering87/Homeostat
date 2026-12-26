@@ -122,6 +122,28 @@ public class NotificationTests
     }
 
     [Fact]
+    public void Redirects_stay_off_when_the_application_replaces_the_primary_handler()
+    {
+        // The proxy example of docs/notifications.md: registered after AddHomeostat, and not turning redirects off itself.
+        using var client = new HttpClientHandler();
+        using var sockets = new SocketsHttpHandler();
+        var services = new ServiceCollection();
+        services.AddHomeostat(h => h
+            .AddWebhookNotifications(o => o.Url = new Uri("https://hooks.example/homeostat"))
+            .AddSlackNotifications(o => o.Url = new Uri("https://hooks.slack.example/x")));
+        services.AddHttpClient(WebhookOptions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => client);
+        services.AddHttpClient(SlackOptions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => sockets);
+        using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IHttpMessageHandlerFactory>();
+
+        factory.CreateHandler(WebhookOptions.HttpClientName);
+        factory.CreateHandler(SlackOptions.HttpClientName);
+
+        Assert.False(client.AllowAutoRedirect);
+        Assert.False(sockets.AllowAutoRedirect);
+    }
+
+    [Fact]
     public async Task Webhook_requires_an_absolute_url()
     {
         await Assert.ThrowsAnyAsync<Exception>(() => HomeostatTestHost.StartAsync(h => h

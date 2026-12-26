@@ -27,10 +27,9 @@ All snippets assume `builder.Services.AddHomeostat(h => ...)`. Conditions select
 [Conditions](conditions.md)). By default a condition triggers on `Unhealthy` signals: add
 `.WhenSeverityAtLeast(SignalSeverity.Degraded)` to act on `Degraded` ones too.
 
-Install each package with `dotnet add package <Package> --prerelease` while the current version is a release
-candidate. Preview packages carry a `-preview` suffix even on stable releases, so they always need `--prerelease`
-(see [Stable and preview packages](versioning.md#stable-and-preview-packages)). The [package index](packages.md) lists
-every package.
+Install each package with `dotnet add package <Package>`. Preview packages carry a `-preview` suffix, so they need
+`--prerelease` as well (see [Stable and preview packages](versioning.md#stable-and-preview-packages)). The [package
+index](packages.md) lists every package.
 
 ## Probes: any number as a signal
 
@@ -279,7 +278,7 @@ Notes:
   `AddDbContextFactory` (the probe then creates a context from the factory and disposes it). Use the probe as the
   condition's source when the plan needs verification even without traffic, and the command signals when what matters
   is what users see.
-- The package targets EF Core 10 (`Microsoft.EntityFrameworkCore.Relational` 10.0.14 or later); `ConfigureDbContext`
+- The package targets EF Core 10 (`Microsoft.EntityFrameworkCore.Relational` 10.0.15 or later); `ConfigureDbContext`
   appeared in EF Core 9.
 - `ClearConnectionPools<SqlConnection>()` (core package, with the connection type of your provider) works for EF Core
   contexts too: they use the provider's pool.
@@ -288,7 +287,7 @@ Notes:
 ## MongoDB
 
 ```bash
-dotnet add package Homeostat.MongoDB --prerelease
+dotnet add package Homeostat.MongoDB
 ```
 
 `Homeostat.MongoDB` watches a deployment through the driver (MongoDB.Driver 3): a ping, and the driver's own events,
@@ -352,7 +351,7 @@ Notes:
 ## Redis
 
 ```bash
-dotnet add package Homeostat.Redis --prerelease
+dotnet add package Homeostat.Redis
 ```
 
 `AddRedisSignals` watches the `IConnectionMultiplexer` registered in the container (your caching one, or, when the
@@ -548,7 +547,7 @@ default `MemoryCache` implementation: with another one the step fails.
 ## Alerts from your monitoring
 
 ```bash
-dotnet add package Homeostat.AspNetCore --prerelease
+dotnet add package Homeostat.AspNetCore
 ```
 
 Your monitoring already detects many problems; `MapHomeostatAlerts` lets Homeostat **heal** them. It maps endpoints
@@ -602,7 +601,7 @@ How alerts become signals:
 | Firing, any other severity | `DefaultSeverity` (`Degraded`) |
 | Resolved | `Healthy` |
 | Value | Grafana: the value of `GrafanaValueKey` (for example `"B"`), or the only numeric value; Azure Monitor metric alerts: `metricValue` |
-| Tags | Labels of the worst firing series, `origin`, `status`, `fingerprint`, `firing` (number of firing series) |
+| Tags | Labels of the worst firing series, `origin`, `status`, `fingerprint`, `firing` (number of firing series); Azure Monitor: `origin`, `severity`, `signalType`, `monitoringService`, `alertId`, `essentialsVersion` |
 
 | `AlertIngestionOptions` | Default | Meaning |
 |---|---|---|
@@ -709,7 +708,8 @@ events.
 ## Polly: circuit isolation and game days
 
 ```bash
-dotnet add package Homeostat.Polly --prerelease
+dotnet add package Homeostat.Polly
+dotnet add package Polly.Extensions      # AddResiliencePipeline, used below
 ```
 
 `Homeostat.Polly` connects Polly v8 resilience pipelines to switches: a plan can isolate a circuit breaker, and a

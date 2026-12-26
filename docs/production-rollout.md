@@ -63,7 +63,8 @@ warn: [dry-run] Condition weather-feed-down: step 1/2 would execute RenewFeedCli
 **Measure:**
 
 - **Whether each decision is right.** For every dry-run run, ask whether a person would have done that first step,
-  at that moment. The status, the history and the `homeostat.healing.actions` metric (tag `dry_run`) show them.
+  at that moment. The status lists the runs; the log and the `homeostat.healing.actions` metric
+  (tags `action` and `dry_run`) show the steps.
 - **How often each plan would act.** Run `homeostat replay ./signals --config appsettings.Production.json
   --max-heals 3`. It fails when a plan would have run more often than that over the recorded period.
 - **Whether every step can run.** Hold a [game day](integrations.md#validate-plans-with-chaos) in a staging
@@ -134,7 +135,7 @@ such as a scaled or rolled-back deployment or a disabled Front Door origin, stay
 
 ## Tell us how it went
 
-Homeostat is a release candidate. Reports from real use decide what changes before 1.0: what activated when it
+Reports from real use decide what changes next: what activated when it
 should not have, what a plan did that you did not expect, which defaults you had to change. Open a
 [field report](https://github.com/engineering87/Homeostat/issues/new?template=field-report.yml). It asks for the
 stage you reached, the conditions and plans you used, and the numbers above. Leave out host names, credentials and

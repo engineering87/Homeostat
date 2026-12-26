@@ -91,7 +91,7 @@ public sealed class RecycleWorkerProcessAction(SupervisorClient supervisor) : IH
 ## Kubernetes
 
 ```bash
-dotnet add package Homeostat.Kubernetes --prerelease
+dotnet add package Homeostat.Kubernetes
 ```
 
 `Homeostat.Kubernetes` adds steps that restart this pod, restart, roll back or scale a deployment, and cordon the
@@ -271,7 +271,7 @@ builder.Services.AddHomeostat(h => h
 | Action | Resource Manager call | Role |
 |---|---|---|
 | `RestartAppService(siteId, softRestart)` | `POST {site or slot}/restart`; `softRestart` (`false` by default) applies the settings and restarts only if needed | Website Contributor |
-| `RollbackAppServiceSwap(slotId, swappedWithin)` | `GET` the app and the slot, then `POST {app}/slotsswap` with `targetSlot` the slot (`preserveVnet: true`): after a release deployed by swapping the slot into production, the previous version runs in the slot, and the swap puts it back (asynchronous). Refused, so the plan escalates, when the last swap (`slotSwapStatus`) did not involve the slot or was more than `swappedWithin` ago (1 hour by default), and when Homeostat has already swapped the slot back within that time: the swap is recorded in the store first, so a second run cannot bring the release back | Website Contributor (`Microsoft.Web/sites/read`, `Microsoft.Web/sites/slotsswap/action`) |
+| `RollbackAppServiceSwap(slotId, swappedWithin)` | `GET` the app and the slot, then `POST {app}/slotsswap` with `targetSlot` the slot (`preserveVnet: true`): after a release deployed by swapping the slot into production, the previous version runs in the slot, and the swap puts it back (asynchronous). Refused, so the plan escalates, when the app's last swap (`slotSwapStatus`) did not involve the slot or was more than `swappedWithin` ago (1 hour by default), and when Homeostat has already swapped the slot back within that time: the swap is recorded in the store first, so a second run cannot bring the release back | Website Contributor (`Microsoft.Web/sites/read`, `Microsoft.Web/sites/slots/read`, `Microsoft.Web/sites/slotsswap/action`) |
 | `RestartVirtualMachine(vmId)` | `POST {vm}/restart` (asynchronous) | Virtual Machine Contributor |
 | `DisableFrontDoorOrigin(originId)` | `GET` the origin and its group, then `PATCH {origin}` `enabledState: Disabled`; enabled again if it did not help. Refused when the origin is already disabled or is the last enabled one of its group. The group is read again after the change: if no other origin is enabled any more (another plan or a person disabled them meanwhile), the origin is enabled again and the step fails. If the change or that read fails (a timeout, a throttled or failed request), the origin is enabled again too, best effort, and the step fails with the original error: a step that fails is not undone, so the origin would otherwise stay out of rotation | CDN Profile Contributor |
 | `AzureResourceManager(name, method, resourceId, action, apiVersion, body)` | Any operation | As required |

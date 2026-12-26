@@ -68,7 +68,7 @@
       "homeostat.http": {
         "type": "Project",
         "dependencies": {
-          "Homeostat": "[1.0.0-rc.2, )",
+          "Homeostat": "[1.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.15, )"
         }
       },

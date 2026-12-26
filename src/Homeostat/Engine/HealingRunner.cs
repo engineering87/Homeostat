@@ -366,6 +366,15 @@ internal sealed class HealingRunner
                 var approval = await _approvalGate.WaitAsync(run, i, planSteps.Count, step, cancellationToken).ConfigureAwait(false);
                 await slot.AcquireAsync(cancellationToken).ConfigureAwait(false);
 
+                // First of all, and even while paused or suppressed: a person's "no" must not be asked again after the
+                // resume. If the condition cleared meanwhile there is nothing to hold.
+                if (approval == ApprovalStatus.Rejected && run.Tracker.Snapshot().Status == ConditionStatus.Active)
+                {
+                    _logger.LogWarning(
+                        "Condition {Condition}: plan held after the rejection; it will run again only after the condition clears.", name);
+                    return (HealingRunOutcome.NotApproved, true);
+                }
+
                 // The world may have changed while waiting (cleared, paused, suppressed).
                 if (_admission.StopBeforeStep(run, i) is { } stopAfterApproval)
                 {
@@ -374,14 +383,8 @@ internal sealed class HealingRunner
 
                 if (approval != ApprovalStatus.Approved)
                 {
-                    var rejected = approval == ApprovalStatus.Rejected;
-                    if (rejected)
-                    {
-                        _logger.LogWarning(
-                            "Condition {Condition}: plan held after the rejection; it will run again only after the condition clears.", name);
-                    }
-
-                    return (HealingRunOutcome.NotApproved, rejected);
+                    // Expired, withdrawn, or rejected just as the condition cleared.
+                    return (HealingRunOutcome.NotApproved, false);
                 }
             }
 

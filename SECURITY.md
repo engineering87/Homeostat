@@ -68,6 +68,6 @@ written for no runtime do not list.
 
 ## How the project is built securely
 
-The checks that run on every change (CodeQL, the security rules of the .NET analyzers, dependency review, OpenSSF
-Scorecard), and how the project meets the OpenSSF Best Practices criteria, are described in
-[Security practices](docs/security-practices.md).
+The checks that run on every change (CodeQL, the security rules of the .NET analyzers, dependency review on pull
+requests) and every week (OpenSSF Scorecard), and how the project meets the OpenSSF Best Practices criteria, are
+described in [Security practices](docs/security-practices.md).

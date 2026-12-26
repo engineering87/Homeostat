@@ -5,7 +5,7 @@ scenarios in milliseconds on simulated time, unit tests actions in isolation, in
 signals against new conditions.
 
 ```bash
-dotnet add package Homeostat.Testing --prerelease
+dotnet add package Homeostat.Testing
 ```
 
 `Homeostat.Testing` depends on **exactly** the Homeostat version it was released with (`[x]`, not `>= x`): it uses

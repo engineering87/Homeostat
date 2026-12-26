@@ -13,8 +13,7 @@ while what it writes to is down, instead of failing every message into the dead-
 | [Apache ActiveMQ Artemis](#apache-activemq-artemis) | `Homeostat.Artemis` | `artemis:{queue}:messages`, `:consumers`, `:dead-letter` | `PauseGate` in the receive loop |
 | [Any other](#your-own-consumers) | `Homeostat` | your own [probes](integrations.md#probes-any-number-as-a-signal) | your own `IPausableConsumer` |
 
-The four broker packages are stable. Install them with `dotnet add package <Package> --prerelease` while the current
-version is a release candidate.
+The four broker packages are stable. Install them with `dotnet add package <Package>`.
 
 Signal values are counts, so every condition rule applies: a threshold for the backlog, a **trend** for dead letters
 (they pile up until someone handles them, so what matters is how fast they grow), an anomaly for lag.
@@ -74,7 +73,7 @@ Notes:
 ## Azure Service Bus
 
 ```bash
-dotnet add package Homeostat.ServiceBus --prerelease
+dotnet add package Homeostat.ServiceBus
 ```
 
 `AddServiceBusQueueSignals` and `AddServiceBusSubscriptionSignals` publish the active message count (the backlog) and
@@ -128,7 +127,7 @@ Notes:
 ## RabbitMQ
 
 ```bash
-dotnet add package Homeostat.RabbitMQ --prerelease
+dotnet add package Homeostat.RabbitMQ
 ```
 
 `AddRabbitMqQueueSignals` publishes the ready message count (the backlog) and the consumer count of a queue, and
@@ -201,7 +200,7 @@ Notes:
 ## Apache Kafka
 
 ```bash
-dotnet add package Homeostat.Kafka --prerelease
+dotnet add package Homeostat.Kafka
 ```
 
 The Kafka client already knows the lag of every assigned partition and the state of its broker connections, and
@@ -289,7 +288,7 @@ Notes:
 ## Apache ActiveMQ Artemis
 
 ```bash
-dotnet add package Homeostat.Artemis --prerelease
+dotnet add package Homeostat.Artemis
 ```
 
 `Homeostat.Artemis` reads the message and consumer counts of a queue through the broker's **management API**
@@ -365,6 +364,7 @@ Notes:
   `localhost`. Set `o.Origin` to an allowed value, or add the origin there. Use a read-only monitoring user.
 - A read that the management API refuses (unknown MBean, missing attribute, access denied) fails the probe with an
   `ArtemisManagementException`; its type appears in the `error` tag of the signal and its message in the log.
+  An HTTP error (`401` for wrong credentials, for example) fails it with an `HttpRequestException`.
 - While paused, the loop stops receiving. Messages the client has already prefetched (its link credit) stay with it
   until the loop resumes, so keep the credit small for consumers you pause, or close and reopen the consumer from
   `PauseAsync` and `ResumeAsync` of your own `IPausableConsumer`.

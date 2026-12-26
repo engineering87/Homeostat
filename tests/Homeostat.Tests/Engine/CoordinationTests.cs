@@ -324,6 +324,52 @@ public class CoordinationTests
         Assert.Equal("feed-down", (await host.WaitForApprovalAsync("feed-down")).ConditionName);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_rejection_given_while_paused_or_suppressed_holds_the_plan_too(bool suppressed)
+    {
+        await using var host = await StartAsync(h => h
+            .Configure(o => o.DefaultCooldown = TimeSpan.Zero)
+            .AddCondition("cause", c => c.ForSource("cause"))
+            .AddCondition("feed-down", c => c
+                .ForSource("feed")
+                .SuppressedBy("cause")
+                .Heal(p => p.With<EngineTests.RecordingAction>().RequireApproval())));
+
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        var request = await host.WaitForApprovalAsync("feed-down");
+        if (suppressed)
+        {
+            host.Publish("cause", SignalSeverity.Unhealthy);
+            await host.WaitForConditionAsync("cause", ConditionStatus.Active);
+        }
+        else
+        {
+            await host.Control.PauseAsync();
+        }
+
+        Assert.True(host.Approvals.Reject(request.Id, "on-call"));
+        Assert.Equal(HealingRunOutcome.NotApproved, (await host.WaitForRunAsync("feed-down")).Outcome);
+
+        // Once the pause or the cause is over, the person's "no" still stands: nobody is asked again.
+        if (suppressed)
+        {
+            host.Publish("cause", SignalSeverity.Healthy);
+            await host.WaitForConditionAsync("cause", ConditionStatus.Inactive);
+        }
+        else
+        {
+            await host.Control.ResumeAsync();
+        }
+
+        await host.WaitForIdleAsync();
+        host.Publish("feed", SignalSeverity.Unhealthy);
+        await Task.Delay(200);
+        Assert.Empty(host.Approvals.GetPending());
+        Assert.Equal(0, Executions(host));
+    }
+
     [Fact]
     public async Task Stopping_the_host_closes_pending_approvals()
     {

@@ -5,10 +5,8 @@ Apache ActiveMQ Artemis for Homeostat: queue depth, consumer count and dead lett
 ## Install
 
 ```bash
-dotnet add package Homeostat.Artemis --prerelease
+dotnet add package Homeostat.Artemis
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 

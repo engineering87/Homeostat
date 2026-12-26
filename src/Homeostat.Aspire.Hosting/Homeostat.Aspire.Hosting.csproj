@@ -11,6 +11,11 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting" />
+    <!--
+      Not used here: Aspire.Hosting 13.6.5 asks for YamlDotNet 18.1.0, which has a high-severity vulnerability
+      (GHSA-r5w3-c3gf-w53h). Remove this reference when Aspire.Hosting asks for 18.1.2 or later.
+    -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

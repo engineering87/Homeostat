@@ -13,8 +13,8 @@ dependency injection.
 A run of the weather feed sample with its primary provider down ([watch the recording](../assets/demo.gif)).
 
 ```bash
-dotnet add package Homeostat --prerelease
-dotnet add package Homeostat.HealthChecks --prerelease
+dotnet add package Homeostat
+dotnet add package Homeostat.HealthChecks
 ```
 
 | Start here | |

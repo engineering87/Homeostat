@@ -29,8 +29,8 @@ Homeostat lets you write that runbook as code inside the application, and run it
   evidence that the previous one did not work, and stops when it cannot tell. A step can have a compensating action
   (`UndoWith`) that reverts it when it did not help.
 - **Approvals.** A risky step waits for a person (`RequireApproval`), who answers from the
-  [dashboard](aspnetcore.md#dashboard), Slack, Microsoft Teams, the [CLI](tools.md) or the API. Restarts and the
-  Kubernetes and Azure actions require approval by default.
+  [dashboard](aspnetcore.md#dashboard), Slack, Microsoft Teams, the [CLI](tools.md) or the API. Application
+  restarts and the Kubernetes and Azure actions require approval by default.
 - **Shared state across instances.** With a shared store such as Redis, the pause, switches, approvals, budget and
   history apply to every instance, and a plan marked `OncePerCluster()` runs on one instance at a time. See
   [Persistence and clusters](persistence-and-clusters.md).
@@ -186,11 +186,10 @@ What to use instead, or alongside:
   [Where the knowledge of your architecture goes](concepts.md#where-the-knowledge-of-your-architecture-goes).
 - **When nothing recurs.** Writing conditions and actions takes effort. If incidents are rare and always different,
   the starter presets (`AddWebApiDefaults`, `AddWorkerDefaults`) in observe-only mode may be all you need.
-- **Outside .NET 10.** Every package targets .NET 10. Applications on .NET Framework, .NET 8 or .NET 9 cannot use it.
+- **Before .NET 10.** Every package targets .NET 10. Applications on .NET Framework, .NET 8 or .NET 9 cannot use it.
 - **On Service Fabric repairs.** For cluster-level repairs on Service Fabric, FabricHealer is built for that platform.
 
-Homeostat is a release candidate (`1.0.0-rc.2`); see [Versioning](versioning.md) for what is stable and what is a
-preview package.
+See [Versioning](versioning.md) for what is stable and what is a preview package.
 
 See also: [Concepts](concepts.md) · [Guardrails](guardrails.md) · [Integrations](integrations.md) ·
 [Cloud and orchestrators](cloud.md) · [FAQ](faq.md)

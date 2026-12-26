@@ -176,8 +176,8 @@ public class AzureTests
 
     [Theory]
     [InlineData("""{"timestampUtc":"2029-06-01T00:00:00Z","sourceSlotName":"staging","destinationSlotName":"production"}""", "more than")]
-    [InlineData("""{"timestampUtc":"2029-12-31T23:30:00Z","sourceSlotName":"canary","destinationSlotName":"production"}""", "no swap with slot staging")]
-    [InlineData(null, "no swap with slot staging")]
+    [InlineData("""{"timestampUtc":"2029-12-31T23:30:00Z","sourceSlotName":"canary","destinationSlotName":"production"}""", "did not involve slot staging")]
+    [InlineData(null, "records no swap")]
     public async Task A_swap_back_is_refused_when_it_would_not_undo_a_recent_release(string? status, string expected)
     {
         var arm = Swapped(status);
@@ -187,6 +187,26 @@ public class AzureTests
         var run = await host.WaitForRunAsync("api-down");
 
         Assert.Contains(expected, run.Steps.Single().Error!.Message);
+        Assert.All(arm.Calls, c => Assert.Equal("GET", c.Method));
+    }
+
+    [Fact]
+    public async Task A_swap_back_is_refused_when_another_slot_was_swapped_into_production_later()
+    {
+        // The slot still records its own swap, an hour before the one the app records: staging is not the last release.
+        var arm = new FakeArm
+        {
+            Respond = (method, uri) => method != "GET" ? string.Empty
+                : uri.StartsWith($"https://management.azure.com{Slot}?", StringComparison.Ordinal)
+                    ? """{"properties":{"slotSwapStatus":{"timestampUtc":"2029-12-31T22:30:00Z","sourceSlotName":"staging","destinationSlotName":"production"}}}"""
+                    : """{"properties":{"slotSwapStatus":{"timestampUtc":"2029-12-31T23:30:00Z","sourceSlotName":"canary","destinationSlotName":"production"}}}""",
+        };
+        await using var host = await StartAsync(arm, p => p.RollbackAppServiceSwap(Slot, TimeSpan.FromDays(2), requireApproval: false));
+
+        host.Publish("api", SignalSeverity.Unhealthy);
+        var run = await host.WaitForRunAsync("api-down");
+
+        Assert.Contains("did not involve slot staging", run.Steps.Single().Error!.Message);
         Assert.All(arm.Calls, c => Assert.Equal("GET", c.Method));
     }
 

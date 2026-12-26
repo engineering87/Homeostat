@@ -192,7 +192,7 @@ them.
 ## HTTP clients
 
 ```bash
-dotnet add package Homeostat.Http --prerelease
+dotnet add package Homeostat.Http
 ```
 
 One line per client built with `IHttpClientFactory`:
@@ -344,7 +344,7 @@ source, the last one wins.
 ## Circuit breakers (Polly v8)
 
 ```bash
-dotnet add package Homeostat.Polly --prerelease
+dotnet add package Homeostat.Polly
 ```
 
 Homeostat publishes the state of the circuit breakers you choose. Enable the integration and attach a tracked state

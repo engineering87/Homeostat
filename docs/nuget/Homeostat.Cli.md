@@ -5,10 +5,8 @@ The `homeostat` command-line tool. It operates Homeostat in a running applicatio
 ## Install
 
 ```bash
-dotnet tool install --global Homeostat.Cli --prerelease
+dotnet tool install --global Homeostat.Cli
 ```
-
-The current version is a release candidate (`1.0.0-rc.2`): `--prerelease` is needed until 1.0.0 is published.
 
 ## Example
 
