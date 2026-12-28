@@ -62,7 +62,7 @@ jobs:
         # The collector writes the report twice (the run folder and a copy of the test host's): upload it once.
         run: cp "$(find TestResults -name '*.cobertura.xml' -not -path '*/In/*' | head -n 1)" coverage.cobertura.xml
 
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         # Signed in with the workflow's OIDC token: no secret to keep. A Codecov outage, or a pull request that gets no
         # token (from a fork or Dependabot), never fails the build.
         with:
